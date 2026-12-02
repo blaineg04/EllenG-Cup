@@ -1,6 +1,10 @@
 -- Run in the disposable directory test database only.
 begin;
 
+alter table public.elleng_drafts add column tournament_name text,
+  add column tournament_date date, add column status text default 'setup';
+alter table public.elleng_tournaments add column draft_id text references public.elleng_drafts(id),
+  add column name text, add column status text default 'setup';
 create table public.elleng_player_accounts(draft_id text not null, user_id uuid not null);
 create table public.elleng_captains(draft_id text not null, user_id uuid not null);
 \ir ../migrations/20261202000000_current_tournament_read.sql
@@ -19,6 +23,17 @@ begin
     raise exception 'No tournament should be active before creation';
   end if;
   first_event := public.elleng_create_future_event('First event',current_date+7);
+  if not exists (
+    select 1 from public.elleng_tournaments tournament
+    join public.elleng_drafts draft on draft.id=tournament.draft_id
+    where tournament.id='event-'||first_event::text
+      and draft.id='event-'||first_event::text
+      and tournament.name='First event' and draft.tournament_date=current_date+7
+      and tournament.status='setup' and draft.status='setup'
+      and draft.state->'golfers'='[]'::jsonb and draft.state->'picks'='[]'::jsonb
+  ) then
+    raise exception 'New event does not have an isolated empty scoring scope';
+  end if;
   golfer_id := public.elleng_register_directory_golfer('Verified member','','','');
   perform public.elleng_set_future_enrollment(first_event,golfer_id,true);
   if public.elleng_current_tournament()->'players' <> '["Verified member"]'::jsonb then
@@ -26,6 +41,12 @@ begin
   end if;
 
   second_event := public.elleng_create_future_event('Second event',current_date+14);
+  if not exists (
+    select 1 from public.elleng_tournaments
+    where id='event-'||second_event::text and draft_id='event-'||second_event::text
+  ) then
+    raise exception 'Second event reused or failed to create its scoring scope';
+  end if;
   -- Both creations above share a transaction timestamp in this fixture.
   update public.elleng_future_events set created_at=created_at+interval '1 second' where id=second_event;
   if public.elleng_current_tournament() is distinct from jsonb_build_object(
