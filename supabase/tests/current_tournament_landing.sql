@@ -8,6 +8,7 @@ alter table public.elleng_tournaments add column draft_id text references public
 create table public.elleng_player_accounts(draft_id text not null, user_id uuid not null);
 create table public.elleng_captains(draft_id text not null, user_id uuid not null);
 \ir ../migrations/20261202000000_current_tournament_read.sql
+\ir ../migrations/20261202000001_provision_event_scoring_scope.sql
 
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
 
