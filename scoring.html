@@ -3181,6 +3181,18 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
 <div id="changeAccountPasswordMsg" class="status" style="margin-top:9px"></div>
 </section>
 
+<section id="tournamentLanding" class="card hidden" aria-labelledby="tournamentLandingTitle">
+  <div class="row" aria-label="Tournament navigation">
+    <button id="currentTournamentBtn" type="button" class="secondary">Current Tournament</button>
+    <button id="tournamentHistoryBtn" type="button" class="secondary">History</button>
+    <button id="tournamentManageBtn" type="button" class="secondary hidden">Commissioner</button>
+    <button id="tournamentLandingSignOut" type="button" class="secondary">Sign Out</button>
+  </div>
+  <h2 id="tournamentLandingTitle">Current Tournament</h2>
+  <div id="tournamentLandingStatus" role="status"></div>
+  <div id="tournamentLandingContent"></div>
+</section>
+
 <section id="app" class="hidden">
 <button id="simpleHubBackBtn" type="button" aria-label="Return to welcome screen">← Main Menu</button>
 <div class="card row between">
@@ -3802,7 +3814,7 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
     <label><small>New tournament date</small><input id="newTournamentDate" type="date"></label>
   </div>
   <div class="row commissioner-actions" style="margin-top:12px">
-    <button id="archiveStartNew" class="danger save-wide" type="button">Archive Current & Start New Tournament</button>
+    <button id="archiveStartNew" class="danger save-wide" type="button">Create Tournament</button>
     <button id="resetCurrentLeader" class="secondary" type="button">Reset Current Leader</button><button id="resetScoringOnly" class="secondary" type="button">Clear Scores Only</button>
   </div>
   <div id="newTournamentMsg" class="status" style="margin-top:9px"></div>
@@ -5813,32 +5825,11 @@ async function resetAllRsvps(){
    if(msg)msg.textContent="All RSVPs have been reset. Players can submit a new response.";
  }catch(e){if(msg)msg.textContent=e?.message||"Unable to reset RSVPs."}
 }
-async function archiveAndStartNew(){
+function focusNewTournament(){
  if(!isCommissioner)return;
- if(isShamblePoints()){const msg=$("newTournamentMsg");if(msg)msg.textContent="Archive/reset is disabled for this format to protect individual score history. Keep the completed event intact until its individual-score archive is verified.";return}
- const name=($("newTournamentName")?.value||"EllenG Cup").trim()||"EllenG Cup";
- const date=$("newTournamentDate")?.value||null;
- const first=confirm("Archive the current tournament and start a new quarterly event? Current scores and rosters will be saved in the archive first. Captain logins will be kept for the next event.");
- if(!first)return;
- const second=confirm("This will clear live scores, draft picks, golfer-to-team assignments, the Gator Hole and Final Cargo Shot. Captain login accounts will be kept, but captain names, emails and team assignments will be cleared. Continue?");
- if(!second)return;
- const msg=$("newTournamentMsg"); if(msg)msg.textContent="Archiving current tournament…";
- try{
-  const {data:drow,error:de}=await db.from("elleng_drafts").select("*").eq("id",DRAFT_ID).single(); if(de)throw de;
-  const archivePayload={owner_id:user.id,tournament_id:TOURNAMENT_ID,draft_id:DRAFT_ID,name:tournament?.name||drow?.tournament_name||"EllenG Cup",tournament_date:drow?.tournament_date||null,tournament:tournament||{},draft_state:drow?.state||draftState||{},scores:scores||[]};
-  const {error:ae}=await db.from("elleng_tournament_archives").insert(archivePayload); if(ae)throw ae;
-  if(msg)msg.textContent="Archive saved. Resetting tournament…";
-  if(msg)msg.textContent="Archive saved. Resetting teams, captains and tournament data…";
-  const {error:playerResetError}=await db.from("elleng_player_hole_scores").delete().eq("tournament_id",TOURNAMENT_ID);
-  if(playerResetError)throw playerResetError;
-  const {error:pairResetError}=await db.from("elleng_pair_hole_scores").delete().eq("tournament_id",TOURNAMENT_ID);
-  if(pairResetError)throw pairResetError;
-  const {data:resetData,error:resetError}=await db.functions.invoke("captain-admin",{body:{action:"reset_tournament",draft_id:DRAFT_ID,tournament_id:TOURNAMENT_ID,tournament_name:name,tournament_date:date}});
-  if(resetError)throw resetError;
-  if(resetData?.error)throw new Error(resetData.error);
-  await loadBase(); await loadScores(); renderAll();
-  if(msg)msg.textContent="New tournament is ready. Scores, picks, golfer team assignments, captain names, captain team assignments, Gator Hole and Final Cargo Shot were reset. Captain login accounts were kept.";
- }catch(e){console.error(e);if(msg)msg.textContent=e?.message||"Unable to start the new tournament."}
+ $("futureEventTitle").value=$("newTournamentName").value.trim();
+ $("futureEventDate").value=$("newTournamentDate").value;
+ $("createFutureEventBtn").click();
 }
 
 function formatTournamentDate(v){
@@ -6260,6 +6251,8 @@ function clearInternalMenuFlag(){
 }
 async function enterViewer(){
 document.body.classList.add("login-mode");setGlobalMenuVisible(false);setMobileNavVisible(false);
+ $("tournamentLanding").classList.add("hidden");
+ $("independentProfileCard").classList.add("hidden");
  const hub=$("appHub");if(hub)hub.classList.add("hidden");
  $("app").classList.add("hidden");$("app").style.display="none";
  $("passwordChangeCard").classList.add("hidden");
@@ -6295,17 +6288,88 @@ $("independentProfileSignOut").addEventListener("click",async()=>{
  if(error){$("independentProfileStatus").textContent="Unable to sign out. Try again.";return;}
  user=null;$("independentProfileCard").classList.add("hidden");await enterViewer();
 });
+let tournamentLandingRequest=0;
+function prepareTournamentLanding(title, loading){
+ const request=++tournamentLandingRequest;
+ const session=user;
+ $("app").classList.add("hidden");
+ $("appHub").classList.add("hidden");
+ $("independentProfileCard").classList.add("hidden");
+ $("tournamentLanding").classList.remove("hidden");
+ $("tournamentManageBtn").classList.toggle("hidden",!isCommissioner);
+ $("tournamentLandingTitle").textContent=title;
+ $("tournamentLandingStatus").textContent=loading;
+ $("tournamentLandingContent").replaceChildren();
+ setMobileNavVisible(false);
+ setGlobalMenuVisible(false);
+ return ()=>user===session && tournamentLandingRequest===request;
+}
+
+async function openTournamentLanding(){
+ const isCurrent=prepareTournamentLanding("Current Tournament","Loading current tournament…");
+ try{
+   const {data,error}=await db.rpc("elleng_current_tournament");
+   if(error)throw error;
+   if(!isCurrent())return;
+   const status=$("tournamentLandingStatus");
+   const root=$("tournamentLandingContent");
+   if(!data){status.textContent="No active tournament";return;}
+   $("tournamentLandingTitle").textContent=data.title;
+   status.textContent=formatTournamentDate(data.event_date);
+   const names=Array.isArray(data.players)?data.players:[];
+   root.innerHTML=`<h3>Scoreboard</h3><p>No scores entered yet.</p><h3>Players</h3>${names.length?"<ul>"+names.map(name=>"<li>"+esc(name)+"</li>").join("")+"</ul>":"<p>No players enrolled yet.</p>"}`;
+ }catch(e){
+   if(isCurrent())$("tournamentLandingStatus").textContent="Current tournament unavailable. Try again.";
+ }
+}
+
+async function openTournamentHistory(){
+ const isCurrent=prepareTournamentLanding("History","Loading November 20 results…");
+ try{
+   if(!draftState||!tournament)await loadBase();
+   await loadScores();
+   if(!isCurrent())return;
+   const ranking=totals().sort((a,b)=>(b.rankPoints??b.pts)-(a.rankPoints??a.pts)||b.thru-a.thru||a.team-b.team);
+   const standings=ranking.map(row=>`<li>${esc(teams[row.team]?.name)} · ${esc(row.pts)} points</li>`).join("");
+   const rosters=teams.map(team=>`<li><strong>${esc(team.name)}</strong><ul>${team.roster.map(name=>"<li>"+esc(name)+"</li>").join("")}</ul></li>`).join("");
+   const golfers=(draftState?.golfers||[]).filter(g=>g?.name);
+   const scoreRows=playerScores.slice().sort((a,b)=>Number(a.hole)-Number(b.hole)||Number(a.golfer_index)-Number(b.golfer_index))
+     .map(row=>`<tr><td>${esc(row.hole)}</td><td>${esc(draftState?.golfers?.[row.golfer_index]?.name||"Golfer")}</td><td>${esc(row.score)}</td></tr>`).join("");
+   $("tournamentLandingStatus").textContent="";
+   $("tournamentLandingContent").innerHTML=`<article><h3>EllenG Cup · November 20, 2026</h3><h4>Final standings</h4><ol>${standings}</ol><h4>Teams</h4><ul>${rosters}</ul><details><summary>Players</summary><ul>${golfers.map(g=>"<li>"+esc(g.name)+"</li>").join("")}</ul></details><details><summary>Individual hole scores</summary><table class="digital-scorecard"><thead><tr><th>Hole</th><th>Golfer</th><th>Strokes</th></tr></thead><tbody>${scoreRows}</tbody></table></details></article>`;
+ }catch(e){
+   if(isCurrent())$("tournamentLandingStatus").textContent="History unavailable. Try again.";
+ }
+}
+
+$("currentTournamentBtn").addEventListener("click",openTournamentLanding);
+$("tournamentHistoryBtn").addEventListener("click",openTournamentHistory);
+$("tournamentLandingSignOut").addEventListener("click",signOutFromHub);
+$("tournamentManageBtn").addEventListener("click",async()=>{
+ if(!isCommissioner)return;
+ const request=++tournamentLandingRequest;
+ try{await loadScores();}
+ catch(e){$("tournamentLandingStatus").textContent="Commissioner view unavailable. Try again.";return;}
+ if(request!==tournamentLandingRequest||!isCommissioner)return;
+ $("tournamentLanding").classList.add("hidden");
+ $("app").classList.remove("hidden");
+ $("app").style.display="";
+ setMobileNavVisible(true);
+ renderAll();
+ showView("admin");
+ subscribeLive();
+});
+
 async function enterApp(){
 document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobileNavVisible(false);
  
  $("loginMsg").textContent="Signed in — loading tournament…";
  try{
   $("independentProfileCard").classList.add("hidden");
-  if(await showIndependentGolferProfile())return;
+  if(await showIndependentGolferProfile()){await openTournamentLanding();return;}
   await loadBase();
   await Promise.all([
     loadPublicRoster(),
-    loadScores(),
     loadTournamentArchives(),
     loadRsvps(),
     loadGroupAssignments(),
@@ -6319,15 +6383,7 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
     $("changeAccountPasswordMsg").textContent=`Signed in as ${visibleLogin()}. Choose your new password to continue.`;
   }else{
     $("passwordChangeCard").classList.add("hidden");
-    $("app").classList.remove("hidden");$("app").style.display="";
-    setMobileNavVisible(true);
-    renderAll();
-    // Keep Home ready underneath, then show the signed-in destination hub.
-    forceSignedInHome();
-    subscribeLive();
-    setSyncStatus("saved","Synced");
-    if($("hubSignedInAs"))$("hubSignedInAs").textContent=`Signed in as ${visibleLogin()}`;
-    openAppHub();
+    await openTournamentLanding();
   }
  }catch(e){
   console.error("Tournament load failed:",e);
@@ -6337,7 +6393,7 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
 }
 
 function closeAppHub(){const h=$("appHub");if(h)h.classList.add("hidden");setGlobalMenuVisible(true)}
-if($("simpleHubBackBtn"))$("simpleHubBackBtn").addEventListener("click",()=>openAppHub());
+if($("simpleHubBackBtn"))$("simpleHubBackBtn").addEventListener("click",()=>openTournamentLanding());
 function openAppHub(){
  if(!user){enterViewer();return}
  if($("hubSignedInAs"))$("hubSignedInAs").textContent=`Signed in as ${visibleLogin()}`;
@@ -6419,7 +6475,7 @@ $("changeAccountPasswordBtn").addEventListener("click",async()=>{
  try{
    const {error}=await db.auth.updateUser({password:p1});if(error)throw error;
    const {data,error:profileError}=await db.functions.invoke("player-profile",{body:{action:"password_changed",draft_id:DRAFT_ID}});if(profileError)throw profileError;if(data?.error)throw new Error(data.error);
-   mustChangePassword=false;$("newAccountPassword").value="";$("confirmAccountPassword").value="";$("passwordChangeCard").classList.add("hidden");$("app").classList.remove("hidden");setMobileNavVisible(true);renderAll();forceSignedInHome();subscribeLive();if($("hubSignedInAs"))$("hubSignedInAs").textContent=`Signed in as ${visibleLogin()}`;openAppHub();
+   mustChangePassword=false;$("newAccountPassword").value="";$("confirmAccountPassword").value="";$("passwordChangeCard").classList.add("hidden");await openTournamentLanding();
  }catch(e){msg.textContent=e?.message||"Unable to change password."}
  finally{btn.disabled=false}
 });
@@ -6903,8 +6959,9 @@ $("createFutureEventBtn").addEventListener("click",async()=>{
    const {data,error}=await db.rpc("elleng_create_future_event",{p_title:title,p_event_date:$("futureEventDate").value||null});
    if(error)throw error;
    await refreshFutureEvents();$("futureEventSelect").value=data;await refreshFutureEventRoster();
-   $("futureEventMsg").textContent="Future event created. Select golfers to mark as playing.";
- }catch(e){$("futureEventMsg").textContent="Unable to create future event: "+(e?.message||"Unknown error");}
+   $("futureEventMsg").textContent="Tournament created and visible to golfers. Select golfers to mark as playing.";
+   $("newTournamentMsg").textContent=$("futureEventMsg").textContent;
+ }catch(e){$("futureEventMsg").textContent="Unable to create tournament: "+(e?.message||"Unknown error");$("newTournamentMsg").textContent=$("futureEventMsg").textContent;}
  finally{button.disabled=false;}
 });
 let futureEventInitialLoadDone=false;
@@ -7083,7 +7140,7 @@ setInterval(async()=>{
  try{await loadTrashTalk();renderTrashTalk()}catch(e){console.error("Trash Talk refresh failed",e)}
 },12000);
 $("clearTrashTalk").addEventListener("click",clearTrashTalkFeed);
-$("archiveStartNew").addEventListener("click",archiveAndStartNew);
+$("archiveStartNew").addEventListener("click",focusNewTournament);
 $("resetCurrentLeader").addEventListener("click",()=>{
  if(!isCommissioner)return;
  const leader=totals().sort((a,b)=>(b.rankPoints??b.pts)-(a.rankPoints??a.pts)||b.thru-a.thru||a.team-b.team)[0];
