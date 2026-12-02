@@ -5,7 +5,12 @@ alter table public.elleng_drafts add column tournament_name text,
   add column tournament_date date, add column status text default 'setup';
 alter table public.elleng_tournaments add column draft_id text references public.elleng_drafts(id),
   add column name text, add column status text default 'setup';
-create table public.elleng_player_accounts(draft_id text not null, user_id uuid not null);
+alter table auth.users add column email text;
+update auth.users set email='member@example.test' where id='22222222-2222-4222-8222-222222222222';
+create table public.elleng_player_accounts(
+  draft_id text not null, golfer_index integer not null, user_id uuid not null,
+  email text not null, display_name text, unique(draft_id,user_id), primary key(draft_id,golfer_index)
+);
 create table public.elleng_captains(draft_id text not null, user_id uuid not null);
 \ir ../migrations/20261202000000_current_tournament_read.sql
 \ir ../migrations/20261202000001_provision_event_scoring_scope.sql
@@ -55,10 +60,26 @@ begin
   ) then
     raise exception 'New tournament should start with an empty roster';
   end if;
-  perform public.elleng_set_future_enrollment(second_event,golfer_id,true);
   update public.elleng_golfer_directory
      set player_user_id='22222222-2222-4222-8222-222222222222'
    where id=golfer_id;
+  perform public.elleng_set_future_enrollment(second_event,golfer_id,true);
+  perform public.elleng_set_future_enrollment(second_event,golfer_id,true);
+  if not exists (
+    select 1 from public.elleng_player_accounts a
+    join public.elleng_drafts d on d.id=a.draft_id
+    where a.draft_id='event-'||second_event::text
+      and a.user_id='22222222-2222-4222-8222-222222222222'
+      and jsonb_array_length(d.state->'golfers')=1
+      and d.state->'golfers'->a.golfer_index->>'directoryId'=golfer_id::text
+  ) then
+    raise exception 'Enrolled golfer has no scoring identity for this event';
+  end if;
+  perform public.elleng_set_future_enrollment(second_event,golfer_id,false);
+  if (select state->'golfers'->0->>'participating' from public.elleng_drafts where id='event-'||second_event::text) is distinct from 'false' then
+    raise exception 'Unenrolled golfer is still eligible for the draft';
+  end if;
+  perform public.elleng_set_future_enrollment(second_event,golfer_id,true);
   if (select state from public.elleng_tournaments where id='elleng-cup-live') is distinct from historical_state then
     raise exception 'Historical tournament changed';
   end if;
