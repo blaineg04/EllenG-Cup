@@ -1,7 +1,7 @@
 -- Run in the disposable directory test database only.
 begin;
 
-alter table public.elleng_drafts add column tournament_name text,
+alter table public.elleng_drafts add column updated_at timestamptz default now(), add column tournament_name text,
   add column tournament_date date, add column status text default 'setup';
 alter table public.elleng_tournaments add column draft_id text references public.elleng_drafts(id),
   add column name text, add column status text default 'setup';
@@ -14,6 +14,7 @@ create table public.elleng_player_accounts(
 create table public.elleng_captains(draft_id text not null, user_id uuid not null);
 \ir ../migrations/20261202000000_current_tournament_read.sql
 \ir ../migrations/20261202000001_provision_event_scoring_scope.sql
+\ir ../migrations/20261202000002_sync_event_enrollment_scoring.sql
 
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
 
