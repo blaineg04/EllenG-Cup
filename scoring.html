@@ -3113,7 +3113,7 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
     <h1>Welcome to the EllenG Cup</h1>
     <p class="app-hub-sub">Choose where you want to go.</p>
     <div id="hubSignedInAs" class="hub-signed-in" role="status">Checking your sign-in…</div>
-    <div id="appStartup" class="hidden"><p class="app-hub-sub">The app is taking longer than expected to connect.</p><a href="/scoring?recover=1" class="secondary">Retry opening the app</a></div>
+    <div id="appStartup" class="hidden"><p class="app-hub-sub">The app is taking longer than expected to connect.</p><a href="/scoring?recover=1" class="secondary">Go to sign-in</a></div>
 
     <div id="hubNavigation" class="app-hub-grid" inert>
       <button type="button" class="app-hub-btn tour-card" id="hubDraft">
@@ -3958,7 +3958,16 @@ if(!window.supabase){connection("Supabase library did not load. Refresh the page
 const cfg=window.ELLENG_CONFIG;
 const supabaseKey=cfg?.supabasePublishableKey||cfg?.supabaseAnonKey;
 if(!cfg?.supabaseUrl||!supabaseKey){connection("EllenG configuration did not load.");return}
-const db=window.supabase.createClient(cfg.supabaseUrl,supabaseKey);
+const db=window.supabase.createClient(cfg.supabaseUrl,supabaseKey,{
+ auth:{lockAcquireTimeout:6000}
+});
+function withStartupTimeout(promise,ms){
+ let timer;
+ const deadline=new Promise((_,reject)=>{
+   timer=setTimeout(()=>reject(new Error("Sign-in or tournament loading timed out.")),ms);
+ });
+ return Promise.race([promise,deadline]).finally(()=>clearTimeout(timer));
+}
 window.EllenGResetRequests?.init(db);
 globalThis.EllenGHealth?.attach(db);
 connection("✓ App connected — live scoring ready.",true);
@@ -6534,6 +6543,7 @@ async function selectCurrentTournament(){
  return true;
 }
 async function enterApp(){
+const signedInUser=user;
 document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobileNavVisible(false);
  
  $("loginMsg").textContent="Signed in — loading tournament…";
@@ -6543,6 +6553,7 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
   DRAFT_ID=LEGACY_DRAFT_ID;
   archivedLegacyHistoryRef=null;
   await loadBase();
+  if(user!==signedInUser)return;
   if(tournamentIsComplete()){
     archivedLegacyHistoryRef={
       tournament_id:LEGACY_TOURNAMENT_ID,draft_id:LEGACY_DRAFT_ID,
@@ -6561,6 +6572,7 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
     }
     await selectCurrentTournament();
   }
+  if(user!==signedInUser)return;
   await Promise.all([
     loadPublicRoster(),
     loadScores(),
@@ -6569,6 +6581,7 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
     loadGroupAssignments(),
     loadTrashTalk()
   ]);
+  if(user!==signedInUser)return;
   setSyncStatus("saved","Synced");
   $("loginCard").classList.add("hidden");
   if(mustChangePassword&&!isCommissioner){
@@ -6591,6 +6604,7 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
     $("appStartup").classList.add("hidden");
   }
  }catch(e){
+  if(user!==signedInUser)return;
   console.error("Tournament load failed:",e);
   $("loginMsg").textContent="Signed in, but tournament data could not load: "+(e?.message||String(e));
   throw e;
@@ -7472,13 +7486,23 @@ if($("resetAllRsvps"))$("resetAllRsvps").addEventListener("click",resetAllRsvps)
  // Let the SDK refresh an expired token before deciding whether sign-in is needed.
  try{
    setSyncStatus("saving","Restoring…");
-   const result=await db.auth.getSession();
+   if(new URLSearchParams(location.search).get("recover")==="1"){
+     const clean=new URL(location.href);
+     clean.searchParams.delete("recover");
+     window.history.replaceState(null,"",clean);
+     clearInternalMenuFlag();
+     await enterViewer();
+     $("loginMsg").textContent="Sign in to reconnect to EllenG Cup.";
+     return;
+   }
+   const result=await withStartupTimeout(db.auth.getSession(),8000);
    clearInternalMenuFlag();
    const session=result?.data?.session;
    if(result?.error)throw result.error;
    if(session){
      user=session.user;
-     await enterApp();
+     $("hubSignedInAs").textContent="Signed in. Loading tournament…";
+     await withStartupTimeout(enterApp(),12000);
    }else{
      user=null;
      await enterViewer();
@@ -7488,6 +7512,7 @@ if($("resetAllRsvps"))$("resetAllRsvps").addEventListener("click",resetAllRsvps)
    clearInternalMenuFlag();
    user=null;
    await enterViewer();
+   $("loginMsg").textContent="EllenG Cup could not finish opening. Sign in to reconnect.";
  }
 })();
 })();
