@@ -6395,12 +6395,12 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
  $("loginMsg").textContent="Signed in — loading tournament…";
  try{
   $("independentProfileCard").classList.add("hidden");
-  if(await showIndependentGolferProfile()){
+  await loadBase();
+  if(currentGolferIndex==null && !isCommissioner && await showIndependentGolferProfile()){
     if(openCurrentScoring)await enterCurrentScoring();
     else await openTournamentLanding();
     return;
   }
-  await loadBase();
   await Promise.all([
     loadPublicRoster(),
     loadTournamentArchives(),
