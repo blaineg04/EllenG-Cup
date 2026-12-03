@@ -58,22 +58,28 @@ Deno.serve(async (request) => {
     if (directoryError) return reply(200, { players, directoryUnavailable: true });
 
     const linkedIds = new Set(legacyAccounts.map(account => account.user_id));
+    const rankedProfiles = new Map((directory || []).filter(entry=>entry.player_user_id).map(entry=>[entry.player_user_id,entry]));
+    const rankFor = (entry) => {
+      const raw = String(entry.handicap ?? '').trim();
+      const value = Number(raw);
+      return raw && Number.isFinite(value) && value >= 0 && value <= 54
+        ? value <= 9 ? 'A' : value <= 17 ? 'B' : value <= 25 ? 'C' : 'D'
+        : null;
+    };
+    const rankedPlayers = players.map(player => {
+      const account = legacyAccounts.find(account => account.golfer_index != null && Number(account.golfer_index) === player.accountIndex);
+      const profile = account && rankedProfiles.get(account.user_id);
+      return profile ? {...player,rankBand:rankFor(profile)} : player;
+    });
     const legacyNames = new Set(golfers.map(golfer => String(golfer?.name || '').trim().toLowerCase()));
     const unassigned = (directory || []).filter(entry => entry.player_user_id
       ? !linkedIds.has(entry.player_user_id)
       : !legacyNames.has(entry.name.trim().toLowerCase()))
-      .map(entry => {
-        const rawHandicap = String(entry.handicap ?? '').trim();
-        const handicap = Number(rawHandicap);
-        const rankBand = rawHandicap && Number.isFinite(handicap) && handicap >= 0 && handicap <= 54
-          ? handicap <= 9 ? 'A' : handicap <= 17 ? 'B' : handicap <= 25 ? 'C' : 'D'
-          : null;
-        return {
-          displayName: entry.name.trim(), photoUrl: entry.photo_url || '', participating: false,
-          golferIndex: null, accountIndex: null, directoryOnly: true, rankBand,
-        };
-      }).filter(entry => entry.displayName);
-    return reply(200, { players: [...players, ...unassigned] });
+      .map(entry => ({
+        displayName:entry.name.trim(),photoUrl:entry.photo_url || '',participating:false,
+        golferIndex:null,accountIndex:null,directoryOnly:true,rankBand:rankFor(entry),
+      })).filter(entry=>entry.displayName);
+    return reply(200, { players: [...rankedPlayers, ...unassigned] });
   } catch {
     return reply(500, { error: 'Roster unavailable' });
   }
