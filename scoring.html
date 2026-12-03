@@ -3185,6 +3185,12 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
 <div id="changeAccountPasswordMsg" class="status" style="margin-top:9px"></div>
 </section>
 
+<section id="historyResultPage" class="card hidden">
+ <a class="secondary" href="./scoring.html">← Main Menu</a>
+ <h2>Tournament History</h2>
+ <div id="historyResultContent" aria-live="polite">Loading results…</div>
+</section>
+
 <section id="app" class="hidden">
 <button id="simpleHubBackBtn" type="button" aria-label="Return to welcome screen">← Main Menu</button>
 <div class="card row between">
@@ -3956,7 +3962,7 @@ globalThis.EllenGHealth?.attach(db);
 connection("✓ App connected — live scoring ready.",true);
 const LEGACY_TOURNAMENT_ID="elleng-cup-live", LEGACY_DRAFT_ID="elleng-cup";
 let TOURNAMENT_ID=LEGACY_TOURNAMENT_ID, DRAFT_ID=LEGACY_DRAFT_ID;
-let previousTournamentHistory="";
+const requestedHistoryId=new URLSearchParams(location.search).get("history");
 let tournament=null, scores=[], playerScores=[], pairScores=[], trashMessages=[], playerAccounts=[], publicRoster=[], publicRosterUnavailable=false, teams=Array.from({length:6},(_,i)=>({name:`Team ${i+1}`})), draftState=null, draftUpdatedAt=null, user=null, captainTeam=null, isCommissioner=false, currentGolferIndex=null, currentUsername="", mustChangePassword=false, hole=1;
 let scoreSaveBusy=false, lastSuccessfulSyncAt=null;
 let tournamentArchives=[], trashReactions=[];
@@ -4860,7 +4866,7 @@ function setOfflineQueue(q){localStorage.setItem(OFFLINE_SCORE_KEY,JSON.stringif
 function renderOfflineState(){const b=$("offlineBanner"),q=offlineQueue();if(!b)return;b.classList.toggle("hidden",navigator.onLine&&q.length===0);b.textContent=!navigator.onLine?`Offline • ${q.length} score${q.length===1?"":"s"} waiting`:q.length?`${q.length} score${q.length===1?"":"s"} waiting to sync`:""}
 function queueOfflineScore(payload){const q=offlineQueue();q.push({...payload,queued_at:new Date().toISOString()});setOfflineQueue(q)}
 async function flushOfflineScores(){
- if(!tournament||tournamentIsComplete())return;
+ if(requestedHistoryId||!tournament||tournamentIsComplete())return;
  if(!navigator.onLine||!user)return;let q=offlineQueue();if(!q.length){renderOfflineState();return}
  const keep=[];for(const item of q){try{const {data,error}=await db.functions.invoke("golfer-handicap",{body:item});if(error||data?.error)throw error||new Error(data.error)}catch(e){keep.push(item)}}
  setOfflineQueue(keep);if(!keep.length){await loadScores();renderAll();pushInAppAlert("Offline scores synced","All queued scores reached the server.")}
@@ -6369,7 +6375,7 @@ function renderAll(){
 }
 let syncBusy=false,syncQueued=false;
 async function syncLive(){
- if(!user||!tournament)return;
+ if(!user||!tournament||requestedHistoryId)return;
  // A Realtime reconnect can arrive while the fallback poll is still loading.
  // Coalesce overlapping requests into one final authoritative catch-up.
  if(syncBusy){syncQueued=true;return}
@@ -6460,6 +6466,7 @@ function clearInternalMenuFlag(){
   sessionStorage.removeItem("elleng_internal_menu");
 }
 async function enterViewer(){
+ $("historyResultPage").classList.add("hidden");
 document.body.classList.add("login-mode");setGlobalMenuVisible(false);setMobileNavVisible(false);
  const hub=$("appHub");if(hub)hub.classList.add("hidden");
  $("app").classList.add("hidden");$("app").style.display="none";
@@ -6528,16 +6535,15 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
   $("independentProfileCard").classList.add("hidden");
   TOURNAMENT_ID=LEGACY_TOURNAMENT_ID;
   DRAFT_ID=LEGACY_DRAFT_ID;
-  previousTournamentHistory="";
   await loadBase();
   if(currentGolferIndex==null&&!isCommissioner && await showIndependentGolferProfile()){
     if(directoryPasswordPending)return;
     $("independentProfileCard").classList.add("hidden");
   }
   if(!mustChangePassword||isCommissioner){
-    if(tournamentIsComplete()){
-      await loadScores();
-      previousTournamentHistory=completedTournamentMarkup();
+    if(requestedHistoryId){
+      await openReadOnlyHistory(requestedHistoryId);
+      return;
     }
     await selectCurrentTournament();
   }
@@ -6592,7 +6598,6 @@ async function signOutFromHub(){
    $("directoryLoginReceipt").textContent="";
    $("directoryGroupAssignments").replaceChildren();
    directoryEditorRows=[];directoryEditorSignature="";
-   previousTournamentHistory="";
    user=null;rsvpLoadRequest++;rsvps=[];eventRsvpCounts=null;captainTeam=null;isCommissioner=false;currentGolferIndex=null;currentUsername="";mustChangePassword=false;
    document.body.classList.add("login-mode");setMobileNavVisible(false);
    if($("appHub"))$("appHub").classList.add("hidden");
@@ -6636,10 +6641,40 @@ function completedTournamentMarkup(){
    <details><summary>Pair scores</summary><ul>${scoreList(pairScores,false)}</ul></details>`;
 }
 
-function renderCompletedTournamentHistory(){
- const current=completedTournamentMarkup();
- $("completedTournamentHistory").innerHTML=current||previousTournamentHistory||
-   '<div class="note">No completed tournament to display yet.</div>';
+async function completedTournamentRefs(){
+ const {data,error}=await db.rpc("elleng_completed_tournaments");
+ if(error)throw error;
+ return Array.isArray(data)?data:[];
+}
+
+async function renderCompletedTournamentHistory(){
+ const root=$("completedTournamentHistory");
+ root.textContent="Loading tournament history…";
+ try{
+   const events=await completedTournamentRefs();
+   root.innerHTML=events.length?`<ul>${events.map(event=>`<li><a href="./scoring.html?history=${encodeURIComponent(event.tournament_id)}">${esc(event.name)} · ${esc(formatTournamentDate(event.event_date))}</a></li>`).join("")}</ul>`:
+     '<div class="note">No completed tournaments yet.</div>';
+ }catch(e){root.textContent="Tournament history unavailable. Try again.";}
+}
+
+async function openReadOnlyHistory(id){
+ const route=$("historyResultPage"),root=$("historyResultContent");
+ $("loginCard").classList.add("hidden");
+ $("app").classList.add("hidden");
+ $("appHub").classList.add("hidden");
+ setMobileNavVisible(false);
+ setGlobalMenuVisible(false);
+ route.classList.remove("hidden");
+ try{
+   const event=(await completedTournamentRefs()).find(row=>row.tournament_id===id);
+   if(!event){root.textContent="Completed tournament unavailable.";return;}
+   TOURNAMENT_ID=event.tournament_id;
+   DRAFT_ID=event.draft_id;
+   await loadBase();
+   if(!tournamentIsComplete()){root.textContent="Completed tournament unavailable.";return;}
+   await loadScores();
+   root.innerHTML=completedTournamentMarkup();
+ }catch(e){root.textContent="Tournament results could not load. Refresh to try again.";}
 }
 
 function showView(name){
