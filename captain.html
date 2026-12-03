@@ -767,14 +767,14 @@ input,select,textarea{
 </head><body data-captain-fix="cream-login-v1"><!-- EllenG Captain v2.7.9 --><header class="top"><div class="brand"><img src="gator.png" alt="EllenG Cup gator logo"><div><h1>EllenG Cup</h1><p>CAPTAIN ACCESS • LIVE TEAM SELECTION</p></div><div style="margin-left:auto" id="connection">CONNECTING</div></div></header><div id="globalMainMenuBar" class="global-main-menu-bar">
   <a class="global-main-menu-btn" href="./scoring.html#hub" onclick="sessionStorage.setItem('elleng_internal_menu','1')">← Main Menu</a>
 </div>
-<div class="wrap"><div id="login" class="card" style="background:linear-gradient(180deg,#fffdfa,#f7f1e3)!important;color:#102a3b!important;border:1px solid rgba(213,167,44,.62)!important;"><h2 style="color:#102a3b!important;background:transparent!important;text-shadow:none!important;">Captain Sign In</h2><div class="actions" style="justify-content:flex-start"><input id="email" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Password"><button id="signin" class="gold">Sign In</button></div><div id="msg" class="muted" style="color:#667782!important;opacity:1!important;"></div></div>
+<div class="wrap"><div id="captainEventStatus" class="card" hidden role="status"></div><div id="login" class="card" style="background:linear-gradient(180deg,#fffdfa,#f7f1e3)!important;color:#102a3b!important;border:1px solid rgba(213,167,44,.62)!important;"><h2 style="color:#102a3b!important;background:transparent!important;text-shadow:none!important;">Captain Sign In</h2><div class="actions" style="justify-content:flex-start"><input id="email" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Password"><button id="signin" class="gold">Sign In</button></div><div id="msg" class="muted" style="color:#667782!important;opacity:1!important;"></div></div>
 <div id="app" style="display:none"><div class="card" style="margin-bottom:12px"><button id="soundToggle" class="gold">🔊 Enable Draft Sounds</button><span id="soundStatus" class="muted" style="margin-left:10px">Sound off</span></div><div class="card"><div class="bar"><div><strong id="onclock"></strong><div id="meta" class="muted"></div></div><div style="text-align:center"><div id="clock">1:00</div><div id="clocktxt" class="muted">LIVE PICK CLOCK</div></div></div><div id="notice" class="muted"></div></div>
 <div class="grid"><div class="card"><h2>Available Golfers</h2><div id="pool"></div></div><div class="card"><h2>Live Rosters</h2><div id="teams" class="teams"></div></div></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="client-health.js"></script>
 <script src="captain-fairness.js"></script><script src="weighted-draft.js"></script><script src="common.js"></script><script>
 let myTeam=null,captainUserId=null,captainAuthEpoch=0,captainRoleLookupId=0,captainBootstrapEpoch=0;
 // Only the newest role lookup may grant captain access. Auth revocation also invalidates it.
-async function whoami(){const authEpoch=captainAuthEpoch,lookupId=++captainRoleLookupId;myTeam=null;captainUserId=null;
+async function whoami(){if(!cfg.draftId)return false;const authEpoch=captainAuthEpoch,lookupId=++captainRoleLookupId;myTeam=null;captainUserId=null;
  // A restored/cached identity cannot authorize a captain while this tab is
  // hidden or offline, even if browser lifecycle events have not fired.
  if(document.visibilityState==="hidden"||(typeof navigator!=="undefined"&&navigator.onLine===false))return false;
@@ -1163,6 +1163,15 @@ if(typeof window!=="undefined"&&typeof window.addEventListener==="function"){
   const status=document.getElementById("connection");
   try{
     if(status)status.textContent="CONNECTING";
+    if(!await resolveCurrentDraft()){
+      if(bootEpoch!==captainBootstrapEpoch)return;
+      document.getElementById("login").style.display="none";
+      const notice=document.getElementById("captainEventStatus");
+      notice.hidden=false;
+      notice.textContent="No active tournament. Captain tools open once the commissioner creates the next tournament and assigns captains.";
+      if(status)status.textContent="NO ACTIVE TOURNAMENT";
+      return;
+    }
     const {data:{user}}=await db.auth.getUser();
     if(bootEpoch!==captainBootstrapEpoch)return;
     if(user && await whoami()){
