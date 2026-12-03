@@ -1349,7 +1349,6 @@ body:has(#appHub:not(.hidden)) #simpleHubBackBtn{display:none!important}
 .completed-tournament #captainDashboardCard{display:none!important}
 #extrasNoActiveTournament{display:none}
 .completed-tournament #extrasNoActiveTournament{display:block}
-.completed-tournament #tournamentExtrasContent{display:none!important}
 #appHub[aria-busy="true"] #hubSignedInAs{display:none!important}
 </style>
 
@@ -3355,7 +3354,7 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
     </div>
     <div id="extrasMenuGrid" aria-label="Tournament extras"></div>
     <div class="extras-scroll">
-      <div id="tournamentExtrasContent" class="extras-grid"></div>
+      <div id="tournamentExtrasContent" class="extras-grid" style="display:none!important"></div>
     </div>
   </div>
 </section>
@@ -6345,7 +6344,11 @@ function safeFeatureRender(name,fn){
  catch(e){console.warn(`${name} render skipped`,e)}
 }
 function renderAll(){
- document.body.classList.toggle("completed-tournament",tournamentIsComplete());
+ const completed=tournamentIsComplete();
+ document.body.classList.toggle("completed-tournament",completed);
+ const extrasContent=$("tournamentExtrasContent");
+ if(completed)extrasContent.style.setProperty("display","none","important");
+ else extrasContent.style.removeProperty("display");
  // Directory is read-only here; never refresh it through draft-state saves.
  if(isCommissioner){void refreshGolferDirectory();if(!futureEventInitialLoadDone){futureEventInitialLoadDone=true;void refreshFutureEvents();}}
  if($("tournamentSubtitle"))$("tournamentSubtitle").textContent=`LIVE TOURNAMENT SCORING • 18 HOLES`;
