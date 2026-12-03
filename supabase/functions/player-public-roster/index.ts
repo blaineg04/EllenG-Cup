@@ -39,7 +39,11 @@ Deno.serve(async (request) => {
     }).filter((p) => p.displayName).sort((a, b) => a.displayName.localeCompare(b.displayName));
     const userId = auth.user.id;
     const legacyAccounts = accounts || [];
-    let member = userId === draft.owner_id || legacyAccounts.some(account => account.user_id === userId);
+    // The player-profile function recognizes this separate, confirmed legacy player login.
+    const legacyPlayerLogin = !!auth.user.email_confirmed_at &&
+      String(auth.user.email ?? '').toLowerCase() === 'bguy@players.ellengcup.app';
+    let member = legacyPlayerLogin || userId === draft.owner_id ||
+      legacyAccounts.some(account => account.user_id === userId);
     if (!member) {
       const [captain, directoryAccount] = await Promise.all([
         admin.from('elleng_captains').select('user_id').eq('draft_id', draftId).eq('user_id', userId).maybeSingle(),
