@@ -2756,6 +2756,15 @@ body:not(.player-simple-home) #playerExtrasToggleCard{display:none!important}
 }
 </style>
 
+<style>
+.golfer-hole-scorecard{border-top:1px solid var(--line);min-width:0}
+.golfer-hole-scorecard > summary{cursor:pointer;display:flex;align-items:center;gap:8px}
+.golfer-hole-scorecard > summary::before{content:"▸";flex:0 0 auto}
+.golfer-hole-scorecard[open] > summary::before{content:"▾"}
+.golfer-hole-scorecard .team-points-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;flex:1;min-width:0;padding:10px 0}
+.golfer-hole-scorecard .digital-scorecard{width:100%;margin-bottom:12px;font-size:12px}
+.golfer-hole-scorecard .digital-scorecard :is(th,td){padding:5px 3px;white-space:normal}
+</style>
 <style id="v2752-broadcast-gator-header">
 /* v2.7.52 — BROADCAST ONLY: add EllenG gator mark to the broadcast header. */
 .broadcast-overlay .broadcast-brand-lockup{display:flex;align-items:center;gap:10px;min-width:0}
@@ -4192,7 +4201,6 @@ function renderPointsExtras(){
  const x=shambleSummary(),set=(id,value)=>{const el=$(id);if(el)el.textContent=value;};
  set("homeHolesComplete",x.completeHoles+" / 18");set("broadcastHoles",x.completeHoles+" / 18");set("homeSpecialText",`Gator Hole: ${tournament?.gator_revealed?"Hole "+tournament.gator_hole+".":"Secret until the Commissioner reveals it."} ${usesIndividualGator()?"Once every golfer on both teams finishes the Gator Hole, the lowest score earns a bonus equal to its regular Cup points. Golfers tied for the lowest score split one bonus, with each share counting toward that golfer’s team.":"The winning team earns 10 bonus points; tied teams split the bonus equally."}`);
  set("broadcastSpecial","18-hole shamble • Every golfer counts");
- const chosen=$("teamRosterSelect")?.value||"all";$("teamCards").innerHTML=teams.map((t,ti)=>({t,ti})).filter(({ti})=>chosen==="all"||String(ti)===chosen).map(({t,ti})=>`<div class="golfer-roster-shell" style="display:block;position:relative;box-sizing:border-box;width:100%;height:auto;min-height:0;max-height:none;overflow:visible;background:#fffdf6;border:1px solid #e4d7ad;border-radius:16px;padding:16px 14px;margin:0 0 16px;box-shadow:0 9px 24px rgba(0,0,0,.16)"><h3>${esc(t.name)} • ${x.totals[ti].pts} pts</h3>${teamRosterGolfers(ti).map(g=>`<div class="team-points-row"><span class="team-points-name">${esc(g.name)}</span><strong class="team-points-value">${x.players[g.index].points} pts</strong><span class="team-points-holes">${x.players[g.index].holes}/18 holes</span></div>`).join("")||"No golfers assigned yet."}</div>`).join("");
  const ranked=x.players.filter(p=>p.holes).sort((a,b)=>b.points-a.points||a.index-b.index);
  if($("tournamentMvpCard"))$("tournamentMvpCard").innerHTML=ranked.length?`<strong>${esc(draftState.golfers[ranked[0].index].name)}</strong><div>${ranked[0].points} individual points • ${ranked[0].holes}/18 holes</div>`:'<div class="note">Individual points will appear once scores are saved.</div>';
  if($("postRoundRecap"))$("postRoundRecap").innerHTML=x.totals.slice().sort((a,b)=>b.pts-a.pts).map(t=>`<div class="row between"><strong>${esc(teams[t.team].name)}</strong><span>${t.pts} pts</span></div>`).join("");
@@ -4893,6 +4901,26 @@ async function flushOfflineScores(){
  const keep=[];for(const item of q){try{const {data,error}=await db.functions.invoke("golfer-handicap",{body:item});if(error||data?.error)throw error||new Error(data.error)}catch(e){keep.push(item)}}
  setOfflineQueue(keep);if(!keep.length){await loadScores();renderAll();pushInAppAlert("Offline scores synced","All queued scores reached the server.")}
 }
+function shambleTeamScorecards(teamIndex,summary,openCards=new Set()){
+ const roster=teamRosterGolfers(teamIndex).filter(golfer=>summary.players[golfer.index]?.team===teamIndex);
+ const map=new Map();
+ for(const row of playerScores){
+   const hole=Number(row.hole),golferIndex=Number(row.golfer_index);
+   if(Number(row.team_index)!==teamIndex||!Number.isInteger(hole)||hole<1||hole>18||!validStoredPlayerScore(row))continue;
+   map.set(golferIndex+":"+hole,Number(row.score));
+ }
+ return roster.map(golfer=>{
+   const player=summary.players[golfer.index];
+   const rows=Array.from({length:18},(_,i)=>{
+     const hole=i+1,par=parForHole(hole),strokes=map.get(golfer.index+":"+hole);
+     const points=globalThis.EllenGShamblePoints.points(strokes,par);
+     const bonus=hole===Number(tournament?.gator_hole)?(player.gatorBonus??0):0;
+     return `<tr><th scope="row">${hole}</th><td>${par}</td><td>${points===null?"—":strokes}</td><td>${points===null?"Pending":esc(golfScoreTerm(strokes-par,strokes,par))}</td><td>${points===null?"—":fmt(points+bonus)}${points!==null&&bonus>0?` <span class="status">(+${fmt(bonus)} Gator)</span>`:""}</td></tr>`;
+   });
+   return `<details class="golfer-hole-scorecard" data-golfer-scorecard="${golfer.index}"${openCards.has(String(golfer.index))?" open":""}><summary><span class="team-points-row"><span class="team-points-name">${esc(golfer.name)}</span><strong class="team-points-value">${fmt(player.points)} pts</strong><span class="team-points-holes">${player.holes}/18 holes</span></span></summary><table class="digital-scorecard" aria-label="${esc(golfer.name)} hole-by-hole results"><thead><tr><th scope="col">Hole</th><th scope="col">Par</th><th scope="col">Strokes</th><th scope="col">Result</th><th scope="col">Cup pts</th></tr></thead><tbody>${rows.join("")}</tbody></table></details>`;
+ }).join("");
+}
+
 function renderTeams(){
  if(tournamentIsComplete()){
    $("teamRosterSelect").innerHTML='<option value="">No active teams</option>';
@@ -4914,6 +4942,12 @@ function renderTeams(){
   teamCardsRoot.classList.toggle("teams-super-dense",chosen==="all"&&list.length>12);
   teamCardsRoot.dataset.teamCount=String(list.length);
   teamCardsRoot.dataset.teamMode=(chosen==="all"?"all":"single");
+ }
+ if(isShamblePoints()){
+  const openCards=new Set([...teamCardsRoot.querySelectorAll("[data-golfer-scorecard][open]")].map(card=>card.dataset.golferScorecard));
+  const summary=shambleSummary();
+  teamCardsRoot.innerHTML=list.map(({t,i})=>`<div class="golfer-roster-shell" style="display:block;position:relative;box-sizing:border-box;width:100%;height:auto;min-height:0;max-height:none;overflow:visible;background:#fffdf6;border:1px solid #e4d7ad;border-radius:16px;padding:16px 14px;margin:0 0 16px;box-shadow:0 9px 24px rgba(0,0,0,.16)"><h3>${esc(t.name)} • ${fmt(summary.totals[i].pts)} pts</h3>${shambleTeamScorecards(i,summary,openCards)||"No golfers assigned yet."}</div>`).join("");
+  return;
  }
  $("teamCards").innerHTML=list.map(({t,i})=>{
   const roster=Array.isArray(t.roster)?t.roster:[];
@@ -6746,6 +6780,11 @@ function completedTournamentMarkup(){
  if(!tournamentIsComplete())return "";
  const standings=totals().sort((a,b)=>(b.rankPoints??b.pts)-(a.rankPoints??a.pts)||a.team-b.team);
  const golferName=index=>draftState?.golfers?.[index]?.name||"Golfer";
+ const summary=isShamblePoints()?shambleSummary():null;
+ const scorecards=summary?teams.map((team,index)=>{
+   const cards=shambleTeamScorecards(index,summary);
+   return cards?`<h4>${esc(team.name)}</h4>${cards}`:"";
+ }).join(""):"";
  function scoreList(rows,playerRows){
    return rows.map(row=>`<li>Hole ${esc(row.hole)} · ${esc(teams[row.team_index]?.name||"Team")}
      ${playerRows?" · "+esc(golferName(row.golfer_index)):row.pair_index!=null?" · Pair "+esc(Number(row.pair_index)+1):""}
@@ -6755,7 +6794,7 @@ function completedTournamentMarkup(){
    <p>${esc(formatTournamentDate(draftState?.tournamentDate))}</p>
    <ol>${standings.map(row=>`<li>${esc(teams[row.team]?.name||"Team")} · ${esc(row.pts)} points</li>`).join("")}</ol>
    <details><summary>Teams and players</summary>${teams.map(team=>`<h4>${esc(team.name)}</h4><ul>${team.roster.map(name=>`<li>${esc(name)}</li>`).join("")}</ul>`).join("")}</details>
-   <details><summary>Individual scores</summary><ul>${scoreList(playerScores,true)}</ul></details>
+   <details><summary>Individual scores</summary>${scorecards||`<ul>${scoreList(playerScores,true)}</ul>`}</details>
    <details><summary>Team scores</summary><ul>${scoreList(scores,false)}</ul></details>
    <details><summary>Pair scores</summary><ul>${scoreList(pairScores,false)}</ul></details>`;
 }
