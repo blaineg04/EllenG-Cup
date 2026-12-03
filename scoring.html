@@ -4703,16 +4703,99 @@ function renderGroupAssignments(){
  if(!groupAssignments.length){root.innerHTML='<div class="note">Tee times and groups have not been assigned yet.</div>';return}
  root.innerHTML=groupAssignments.map(a=>{const g=draftState?.golfers?.[Number(a.golfer_index)];if(!g)return"";return `<div class="group-row"><div class="group-name-cell"><strong>${esc(g.name)}</strong></div><div>${formatTeeTime(a.tee_time)}</div><div>Hole ${a.starting_hole||"—"}</div><div>${esc(a.group_name||"Group TBD")}</div><div>${esc(a.cart_name||"Cart TBD")}</div></div>`}).join("");
 }
+let directoryEditorRows=[];
+let directoryEditorSignature="";
+async function directoryEditorAction(action,id,fields={}){
+ const {data,error}=await db.functions.invoke("player-admin",{body:{
+   action,draft_id:DRAFT_ID,directory_id:id,...fields
+ }});
+ if(error||!data?.ok)throw new Error("Could not complete this change. Check the golfer information and try again.");
+ return data;
+}
 function renderUnassignedDirectoryGolfers(){
  const root=$("directoryGroupAssignments");
  if(!root||!isCommissioner)return;
- const golfers=publicRoster.filter(player=>player.directoryOnly);
- root.innerHTML=golfers.length?`<h3>Unassigned golfers</h3><p class="status">Enroll these golfers in a future event to start assigning groups.</p>${golfers.map(player=>`<div class="group-row"><strong>${esc(player.displayName)}</strong><span>Available / Unassigned</span></div>`).join("")}<button id="directoryEnrollmentShortcut" type="button" class="secondary">Future Event Enrollment</button>`:"";
+ const names=new Set(publicRoster.filter(player=>player.directoryOnly).map(p=>p.displayName.trim().toLowerCase()));
+ const golfers=directoryEditorRows.filter(g=>names.has(g.name.trim().toLowerCase()));
+ const signature=JSON.stringify(golfers);
+ if(signature===directoryEditorSignature)return;
+ directoryEditorSignature=signature;
+ root.innerHTML=golfers.length?`<h3>Unassigned golfers</h3>${golfers.map(g=>`<details class="card" data-directory-editor="${esc(g.id)}">
+ <summary><strong>${esc(g.name)}</strong> · Available / Unassigned</summary>
+ <form class="directory-player-form">
+ <div class="player-admin-row">
+   <label><small>Player name</small><input name="name" required maxlength="160" value="${esc(g.name)}"></label>
+   <label><small>Band</small><select name="band"><option value="">Unranked</option>${["A","B","C","D"].map(b=>`<option ${g.band===b?"selected":""}>${b}</option>`).join("")}</select></label>
+   <label><small>Handicap</small><input name="handicap" type="number" min="0" max="54" step="0.1" value="${esc(g.handicap||"")}" placeholder="HCP"></label>
+   <label><small>Team</small><select disabled aria-label="Team"><option>Available / Unassigned</option></select></label>
+ </div>
+ <div class="player-photo-tools">
+   <label><small>Profile photo</small><input name="file" type="file" accept="image/*"></label>
+   <button type="button" class="secondary" data-directory-photo>Upload Photo</button>
+   <label><small>Photo URL (optional backup)</small><input name="photo_url" type="url" value="${esc(g.photo_url||"")}"></label>
+   ${g.photo_url?`<img src="${esc(g.photo_url)}" width="54" height="54" alt="Current profile photo">`:""}
+ </div>
+ <button class="primary" type="submit">Save Player Changes</button>
+ ${g.player_user_id?`<label><small>Player username</small><input data-directory-username readonly placeholder="Loading…"></label><button type="button" class="secondary" data-directory-reset>Reset Password</button>`:
+ '<button type="button" class="secondary" data-directory-create>Create Login</button>'}
+ <div class="status" role="status"></div>
+ </form>
+ </details>`).join("")}<button id="directoryEnrollmentShortcut" type="button" class="secondary">Future Event Enrollment</button>`:"";
+ root.querySelectorAll("[data-directory-editor]").forEach(card=>{
+   const id=card.dataset.directoryEditor,form=card.querySelector("form"),status=form.querySelector("[role=status]");
+   const field=name=>form.elements.namedItem(name);
+   const username=card.querySelector("[data-directory-username]");
+   if(username)card.addEventListener("toggle",async()=>{
+     if(!card.open||username.value)return;
+     try{username.value=(await directoryEditorAction("get_directory_account",id)).username;}
+     catch(e){username.placeholder="Username unavailable";}
+   });
+   async function save(){
+     const fields=Object.fromEntries(["name","band","handicap","photo_url"].map(name=>[name,field(name).value]));
+     await directoryEditorAction("update_directory_profile",id,fields);
+     const row=directoryEditorRows.find(g=>g.id===id);
+     if(row)Object.assign(row,fields);
+     directoryEditorSignature=JSON.stringify(directoryEditorRows.filter(g=>names.has(g.name.trim().toLowerCase())||g.id===id));
+     card.querySelector("summary strong").textContent=fields.name.trim();
+     status.textContent="Player changes saved.";
+     await loadPublicRoster();renderPlayersDirectory();
+   }
+   async function run(button,action){
+     if(!isCommissioner||button.disabled)return;
+     button.disabled=true;status.textContent="Saving…";
+     try{await action();}
+     catch(e){status.textContent=e.message;}
+     finally{button.disabled=false;}
+   }
+   form.addEventListener("submit",event=>{
+     event.preventDefault();void run(form.querySelector('[type="submit"]'),save);
+   });
+   const photo=card.querySelector("[data-directory-photo]");
+   photo.addEventListener("click",()=>void run(photo,async()=>{
+     field("photo_url").value=await uploadPlayerPhotoFile(field("file").files?.[0],"directory-"+id,field("name").value);
+     await save();
+   }));
+   const reset=card.querySelector("[data-directory-reset]");
+   reset?.addEventListener("click",()=>{
+     if(!confirm("Reset this golfer’s password? Their current password will stop working."))return;
+     void run(reset,async()=>{
+       const result=await directoryEditorAction("reset_directory_password",id);
+       status.textContent="Temporary password for "+result.username+": "+result.temporary_password+
+         " · The golfer will choose a new password at sign-in.";
+     });
+   });
+   const create=card.querySelector("[data-directory-create]");
+   create?.addEventListener("click",()=>void run(create,async()=>{
+     await createTemporaryDirectoryLogin(id,status);
+     create.hidden=true;
+   }));
+ });
  $("directoryEnrollmentShortcut")?.addEventListener("click",()=>{
    $("futureEventSelect")?.scrollIntoView({block:"center",behavior:"smooth"});
    $("futureEventSelect")?.focus({preventScroll:true});
  });
 }
+
 function renderAdminGroupAssignments(){
  const root=$("adminGroupAssignments");if(!root||!isCommissioner)return;
  const map=new Map(groupAssignments.map(x=>[Number(x.golfer_index),x]));
@@ -6372,6 +6455,8 @@ async function signOutFromHub(){
    const {error}=await db.auth.signOut();if(error)throw error;
    sessionStorage.removeItem("elleng_internal_menu");
    $("directoryLoginReceipt").textContent="";
+   $("directoryGroupAssignments").replaceChildren();
+   directoryEditorRows=[];directoryEditorSignature="";
    user=null;rsvpLoadRequest++;rsvps=[];eventRsvpCounts=null;captainTeam=null;isCommissioner=false;currentGolferIndex=null;currentUsername="";mustChangePassword=false;
    document.body.classList.add("login-mode");setMobileNavVisible(false);
    if($("appHub"))$("appHub").classList.add("hidden");
@@ -6941,12 +7026,12 @@ $("createFutureEventBtn").addEventListener("click",async()=>{
  finally{button.disabled=false;}
 });
 let futureEventInitialLoadDone=false;
-async function createTemporaryDirectoryLogin(id){
+async function createTemporaryDirectoryLogin(id,receipt=$("directoryLoginReceipt")){
  const {data,error}=await db.functions.invoke("player-admin",{body:{
    action:"create_directory_temporary_login",draft_id:DRAFT_ID,directory_id:id
  }});
  if(error||!data?.ok||!data.temporary_password)throw new Error("Login creation could not be confirmed.");
- $("directoryLoginReceipt").textContent="Username: "+data.username+" · Temporary password: "+data.temporary_password+
+ receipt.textContent="Username: "+data.username+" · Temporary password: "+data.temporary_password+
    " · Share privately. The golfer will choose a new password at first sign-in.";
 }
 let golferDirectoryRefreshInFlight=false;
@@ -6958,8 +7043,10 @@ async function refreshGolferDirectory(force=false){
  try {
  const el=$("directoryGolferList");if(!el||!isCommissioner)return;
  if(String(tournament?.status||"").toLowerCase()==="setup" && !(draftState?.picks||[]).length){el.textContent="";return;}
- const {data,error}=await db.from("elleng_golfer_directory").select("id,name,band,handicap,player_user_id,created_at").order("created_at",{ascending:false}).limit(100);
+ const {data,error}=await db.from("elleng_golfer_directory").select("id,name,band,handicap,photo_url,player_user_id,created_at").order("created_at",{ascending:false}).limit(100);
  if(error){el.textContent="Golfer directory unavailable until the new database migration is deployed.";return;}
+ directoryEditorRows=data||[];
+ renderUnassignedDirectoryGolfers();
  el.replaceChildren();
  const title=document.createElement("strong");title.textContent="Registered for future tournaments (not playing):";el.append(title);
  const importButton=document.createElement("button");
