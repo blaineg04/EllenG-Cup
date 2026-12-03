@@ -23,32 +23,67 @@ Deno.serve(async(req:Request)=>{
     const body=await req.json().catch(()=>({}));
     const draftId=String(body?.draft_id||"elleng-cup");
     const action=String(body?.action||"create_or_update");
+    if(action==="change_directory_password"){
+      const password=String(body?.password||"");
+      const size=new TextEncoder().encode(password).length;
+      if(size<8||size>72||password==="golf01"||password.startsWith("EG-"))
+        return json({error:"Choose a new password of 8–72 characters."},400);
+      if(user.app_metadata?.directory_password_pending!==true)
+        return json({error:"No temporary directory password is pending."},403);
+      const {data:entry,error:entryError}=await admin.from("elleng_golfer_directory")
+        .select("id").eq("player_user_id",user.id).maybeSingle();
+      if(entryError)throw entryError;
+      if(!entry)return json({error:"Directory login not found."},403);
+      const {error}=await admin.auth.admin.updateUserById(user.id,{
+        password,app_metadata:{directory_password_pending:false}
+      });
+      if(error)return json({error:"Unable to change password. Choose a different password and try again."},400);
+      return json({ok:true});
+    }
+
     const {data:draft,error:draftError}=await admin.from("elleng_drafts").select("owner_id,state").eq("id",draftId).single();
     if(draftError||!draft) return json({error:"Draft not found."},404);
     if(draft.owner_id!==user.id) return json({error:"Commissioner access required."},403);
     const golfers=Array.isArray(draft.state?.golfers)?draft.state.golfers:[];
 
-    if(action==="create_directory_login"){
+    if(action==="create_directory_login"||action==="create_directory_temporary_login"){
+      const temporary=action==="create_directory_temporary_login";
       if(draftId!=="elleng-cup") return json({error:"Invalid directory scope."},400);
       const id=String(body?.directory_id||"");
-      const username=clean(body?.username);
-      const password=String(body?.password||"");
-      if(!/^[0-9a-f-]{36}$/i.test(id)||username.length<2||username.length>64||password.length<8||password.length>72) return json({error:"Invalid directory ID, username or password."},400);
-      const {data:entry,error:readError}=await admin.from("elleng_golfer_directory").select("id,player_user_id").eq("id",id).eq("owner_id",user.id).maybeSingle();
+      let username=clean(body?.username);
+      let password=String(body?.password||"");
+      const bytes=new TextEncoder().encode(password).length;
+      if(!/^[0-9a-f-]{36}$/i.test(id)||(!temporary&&(username.length<2||username.length>64||bytes<8||bytes>72))) return json({error:"Invalid directory ID, username or password."},400);
+      const {data:entry,error:readError}=await admin.from("elleng_golfer_directory").select("id,name,player_user_id").eq("id",id).eq("owner_id",user.id).maybeSingle();
       if(readError) throw readError;
       if(!entry) return json({error:"Directory golfer not found."},404);
       if(entry.player_user_id) return json({error:"Golfer already has a login."},409);
       // Create only: never adopt or reset an existing Auth identity.
-      const {data:created,error:createError}=await admin.auth.admin.createUser({email:username+DOMAIN,password,email_confirm:true});
-      if(createError||!created?.user) return json({error:"Unable to create login. Choose an unused username."},409);
-      const newId=created.user.id;
+      if(temporary){
+        const parts=String(entry.name||"").trim().split(/\s+/);
+        username=(clean(parts.length>1?parts[0][0]+parts.at(-1):parts[0]).slice(0,55)||"player");
+        if(username.length<2)username="player"+username;
+        password="EG-"+crypto.randomUUID().replaceAll("-","")+"a1!";
+      }
+      const base=username;
+      let newId="";
+      for(let attempt=0;attempt<(temporary?25:1);attempt++){
+        username=attempt===0?base:base+(attempt+1);
+        const {data:created,error}=await admin.auth.admin.createUser({
+          email:username+DOMAIN,password,email_confirm:true,
+          ...(temporary?{app_metadata:{directory_password_pending:true}}:{})
+        });
+        if(created?.user&&!error){newId=created.user.id;break;}
+        if(!temporary||!["email_exists","user_already_exists"].includes(error?.code||""))break;
+      }
+      if(!newId)return json({error:"Unable to create a new directory login."},409);
       const {data:linked,error:linkError}=await admin.from("elleng_golfer_directory").update({player_user_id:newId,updated_at:new Date().toISOString()}).eq("id",id).eq("owner_id",user.id).is("player_user_id",null).select("id").maybeSingle();
       if(linkError||!linked){
         // Do not delete on ambiguous database errors: the write may have succeeded.
         if(!linkError) await admin.auth.admin.deleteUser(newId);
         return json({error:"Login linking could not be confirmed. Commissioner review required."},409);
       }
-      return json({ok:true,username,user_id:newId});
+      return json({ok:true,username,user_id:newId,...(temporary?{temporary_password:password}:{})});
     }
 
     if(action==="list"){
