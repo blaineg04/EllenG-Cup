@@ -7,13 +7,13 @@ security definer
 set search_path=''
 as $$
 declare
-  owner_id uuid := auth.uid();
+  commissioner_id uuid := auth.uid();
   account_user uuid;
 begin
   select account.user_id into account_user
   from public.elleng_player_accounts account
   join public.elleng_drafts draft on draft.id=account.draft_id
-  where draft.id='elleng-cup' and draft.owner_id=owner_id
+  where draft.id='elleng-cup' and draft.owner_id=commissioner_id
     and account.golfer_index=p_golfer_index;
 
   if account_user is null then
@@ -22,7 +22,7 @@ begin
 
   update public.elleng_golfer_directory directory
   set player_user_id=account_user, updated_at=now()
-  where directory.id=p_directory_id and directory.owner_id=owner_id
+  where directory.id=p_directory_id and directory.owner_id=commissioner_id
     and (directory.player_user_id is null or directory.player_user_id=account_user);
 
   if not found then
@@ -35,7 +35,7 @@ begin
   from public.elleng_future_events event
   join public.elleng_drafts draft on draft.id='event-'||event.id::text and draft.owner_id=event.owner_id
   join public.elleng_tournaments tournament on tournament.id=draft.id and tournament.draft_id=draft.id
-  where event.id=enrollment.event_id and event.owner_id=owner_id
+  where event.id=enrollment.event_id and event.owner_id=commissioner_id
     and enrollment.golfer_id=p_directory_id and enrollment.participating
     and draft.status='setup' and tournament.status='setup'
     and jsonb_array_length(coalesce(draft.state->'picks','[]'::jsonb))=0;
