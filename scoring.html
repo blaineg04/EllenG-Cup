@@ -4923,6 +4923,12 @@ function renderRankingsDirectory(){
 }
 
 function renderProgress(){
+ if(tournamentIsComplete()){
+   $("progressView").classList.remove("shamble-progress");
+   $("progressSummary").innerHTML='<span class="badge">0/18 holes complete</span>';
+   $("progressGrid").replaceChildren();
+   return;
+ }
  $("progressView").classList.toggle("shamble-progress",typeof isShamblePoints==="function"&&isShamblePoints());
  if(typeof isShamblePoints==="function"&&isShamblePoints()){const x=shambleSummary();$("progressSummary").innerHTML=`<span class="badge">${(x.holes||[]).filter(values=>values.slice(0,2).length===2&&values.slice(0,2).every(v=>v.expected>0&&v.complete)).length}/18 holes complete</span>`;$("progressGrid").innerHTML=pointsHoleCards(true, null, 2);return}
  let complete=0;
@@ -5946,6 +5952,13 @@ function formatTournamentDate(v){
  if(!v)return "";const d=new Date(`${v}T12:00:00`);return Number.isNaN(d.getTime())?String(v):d.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric",year:"numeric"});
 }
 function renderNextEvent(){
+ if(tournamentIsComplete()){
+   for(const [id,value] of Object.entries({
+     nextEventName:"No active tournament",nextEventCourse:"Course TBD",
+     nextEventDate:"Tournament date has not been set.",nextEventCountdown:"DATE TBD"
+   })){const node=$(id);if(node)node.textContent=value;}
+   return;
+ }
  const date=draftState?.tournamentDate||tournament?.tournament_date||null,name=draftState?.tournamentName||tournament?.name||"EllenG Cup";
  if($("nextEventName"))$("nextEventName").textContent=name;
  if($("nextEventCourse"))$("nextEventCourse").textContent=tournamentCourseLabel()||"Course TBD";
@@ -5973,6 +5986,13 @@ function checkLiveAlerts(){
 function renderLeaderSpotlight(){
  const name=$("leaderSpotlightName"),sub=$("leaderSpotlightSub"),body=$("leaderSpotlightBody"),rank=$("leaderSpotlightRank");
  if(!name||!sub||!body||!rank)return;
+ if(tournamentIsComplete()){
+   name.textContent="Waiting for scoring";
+   sub.textContent="The current leader will appear in the next tournament.";
+   body.replaceChildren();
+   rank.textContent="—";
+   return;
+ }
  const ranking=totals().sort((a,b)=>(b.rankPoints??b.pts)-(a.rankPoints??a.pts)||b.thru-a.thru||a.team-b.team);
  const lead=ranking[0];
  if(!lead||!(lead.pts>0)){name.textContent="Waiting for scoring";sub.textContent="The current leader will appear once official Cup points are awarded.";body.innerHTML="";rank.textContent="#1";return}
@@ -6063,7 +6083,22 @@ function applyPlayerSimplicity(){
  const btn=$("playerExtrasToggle");
  if(btn)btn.textContent="＋ Tournament Extras";
 }
+function tournamentIsComplete(){
+ return ["complete","completed","archived"].includes(String(tournament?.status||"").toLowerCase());
+}
+
 function renderHome(){
+ if(tournamentIsComplete()){
+   const blank={
+     homeHeadline:"EllenG Cup Tournament Hub",homeSubline:"The commissioner will open the next tournament here.",
+     homeStatusBadge:"NO ACTIVE TOURNAMENT",homeCourseBadge:"COURSE TBD",homeDateBadge:"DATE TBD",
+     homeLeader:"—",homeLeaderPts:"No official points yet",homeHolesComplete:"0 / 18",
+     homeTeamCount:"0",homePlayerCount:"0 players",homeFormat:"—",homeFormatSub:"",
+     homeSpecialText:"Gator Hole details will appear when the next tournament opens."
+   };
+   for(const [id,value] of Object.entries(blank)){const node=$(id);if(node)node.textContent=value;}
+   return;
+ }
  if(!draftState||!tournament)return;
  const status=String(tournament?.status||"setup").toUpperCase();
  if($("homeStatusBadge"))$("homeStatusBadge").textContent=status==="SETUP"?"PRE-TOURNAMENT":status;
