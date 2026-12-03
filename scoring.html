@@ -3745,6 +3745,7 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
   </div>
   <div class="row" style="margin-top:12px"><button id="addGolferBtn" class="primary save-wide">Add Golfer</button></div>
   <div id="addGolferMsg" class="status" style="margin-top:9px"></div>
+  <div id="directoryLoginReceipt" class="status" role="status"></div>
   <div id="directoryGolferList" class="note" style="margin-top:10px" aria-live="polite"></div>
   <div class="note" style="margin-top:12px">
     <strong>Future event registration (separate from completed tournaments)</strong>
@@ -6274,6 +6275,7 @@ function forceSignedInHome(){
  window.scrollTo({top:0,behavior:"auto"});
 }
 
+let directoryPasswordPending=false;
 async function showIndependentGolferProfile(){
  if(!user)return false;
  const {data:profile,error}=await db.from("elleng_golfer_directory").select("id,name,band,handicap").eq("player_user_id",user.id).maybeSingle();
@@ -6285,6 +6287,12 @@ async function showIndependentGolferProfile(){
  $("passwordChangeCard").classList.add("hidden");
  $("appHub")?.classList.add("hidden");
  setMobileNavVisible(false);setGlobalMenuVisible(false);
+ directoryPasswordPending=user.app_metadata?.directory_password_pending===true;
+ if(directoryPasswordPending){
+   $("passwordChangeCard").classList.remove("hidden");
+   $("changeAccountPasswordMsg").textContent="Choose your new password to continue.";
+   return true;
+ }
  $("independentProfileName").textContent=profile.name;
  $("independentProfileHandicap").textContent=profile.handicap?"Handicap: "+profile.handicap:"Handicap not set";
  $("independentProfileCard").classList.remove("hidden");
@@ -6351,6 +6359,7 @@ async function signOutFromHub(){
  try{
    const {error}=await db.auth.signOut();if(error)throw error;
    sessionStorage.removeItem("elleng_internal_menu");
+   $("directoryLoginReceipt").textContent="";
    user=null;rsvpLoadRequest++;rsvps=[];eventRsvpCounts=null;captainTeam=null;isCommissioner=false;currentGolferIndex=null;currentUsername="";mustChangePassword=false;
    document.body.classList.add("login-mode");setMobileNavVisible(false);
    if($("appHub"))$("appHub").classList.add("hidden");
@@ -6412,11 +6421,23 @@ $("loginBtn").addEventListener("click",async()=>{
 });
 $("changeAccountPasswordBtn").addEventListener("click",async()=>{
  const btn=$("changeAccountPasswordBtn"),p1=$("newAccountPassword").value,p2=$("confirmAccountPassword").value,msg=$("changeAccountPasswordMsg");
- if(p1.length<6){msg.textContent="Choose a password with at least 6 characters.";return}
+ const minimum=directoryPasswordPending?8:6;
+ if(p1.length<minimum){msg.textContent="Choose a password with at least "+minimum+" characters.";return}
  if(p1===TEMP_PLAYER_PASSWORD){msg.textContent="Choose a different password than the temporary password.";return}
  if(p1!==p2){msg.textContent="The two passwords do not match.";return}
  btn.disabled=true;msg.textContent="Saving your new password…";
  try{
+   if(directoryPasswordPending){
+     const {data,error}=await db.functions.invoke("player-admin",{body:{action:"change_directory_password",password:p1}});
+     if(error||!data?.ok)throw new Error("Unable to change password. Choose a different password and try again.");
+     const {error:signOutError}=await db.auth.signOut();
+     if(signOutError)throw signOutError;
+     user=null;directoryPasswordPending=false;
+     $("newAccountPassword").value="";$("confirmAccountPassword").value="";
+     await enterViewer();
+     $("loginMsg").textContent="Password changed. Sign in with your new password.";
+     return;
+   }
    const {error}=await db.auth.updateUser({password:p1});if(error)throw error;
    const {data,error:profileError}=await db.functions.invoke("player-profile",{body:{action:"password_changed",draft_id:DRAFT_ID}});if(profileError)throw profileError;if(data?.error)throw new Error(data.error);
    mustChangePassword=false;$("newAccountPassword").value="";$("confirmAccountPassword").value="";$("passwordChangeCard").classList.add("hidden");$("app").classList.remove("hidden");setMobileNavVisible(true);renderAll();forceSignedInHome();subscribeLive();if($("hubSignedInAs"))$("hubSignedInAs").textContent=`Signed in as ${visibleLogin()}`;openAppHub();
@@ -6908,6 +6929,14 @@ $("createFutureEventBtn").addEventListener("click",async()=>{
  finally{button.disabled=false;}
 });
 let futureEventInitialLoadDone=false;
+async function createTemporaryDirectoryLogin(id){
+ const {data,error}=await db.functions.invoke("player-admin",{body:{
+   action:"create_directory_temporary_login",draft_id:DRAFT_ID,directory_id:id
+ }});
+ if(error||!data?.ok||!data.temporary_password)throw new Error("Login creation could not be confirmed.");
+ $("directoryLoginReceipt").textContent="Username: "+data.username+" · Temporary password: "+data.temporary_password+
+   " · Share privately. The golfer will choose a new password at first sign-in.";
+}
 let golferDirectoryRefreshInFlight=false;
 let golferDirectoryLastRefresh=0;
 async function refreshGolferDirectory(force=false){
@@ -6943,24 +6972,18 @@ async function refreshGolferDirectory(force=false){
    const name=document.createElement("span");name.textContent=g.name+(g.band?" · Band "+g.band:"")+(g.player_user_id?" · Login linked":" · No login linked");
    li.append(name);
    if(!g.player_user_id){
-     const username=document.createElement("input");username.placeholder="New username";username.autocomplete="off";
-     const password=document.createElement("input");password.type="password";password.placeholder="New password (8+ characters)";password.autocomplete="new-password";
      const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Create Login";
      const status=document.createElement("small");status.setAttribute("role","status");
      button.addEventListener("click",async()=>{
        if(!isCommissioner||button.disabled)return;
-       if(!/^[a-z0-9]{2,64}$/i.test(username.value.trim())||password.value.length<8||password.value.length>72){status.textContent="Enter a new alphanumeric username and an 8–72 character password.";return;}
        button.disabled=true;
        try{
-         const {data,error}=await db.functions.invoke("player-admin",{body:{action:"create_directory_login",draft_id:DRAFT_ID,directory_id:g.id,username:username.value.trim(),password:password.value}});
-         if(error||!data?.ok)throw new Error("Login creation not confirmed. Check the directory before retrying; use an unused username.");
-         password.value="";
-         status.textContent="Login created.";
+         await createTemporaryDirectoryLogin(g.id);
          await refreshGolferDirectory(true);
-       }catch(e){status.textContent=e.message; }
-       finally{password.value="";button.disabled=false;}
+       }catch(e){status.textContent=e.message;}
+       finally{button.disabled=false;}
      });
-     li.append(username,password,button,status);
+     li.append(button,status);
    }
    list.append(li);
  }
@@ -6991,7 +7014,13 @@ $("addGolferBtn").addEventListener("click",async()=>{
    try{
      const {data,error}=await db.rpc("elleng_register_directory_golfer",{p_name:name,p_band:newBand,p_handicap:newHcp,p_photo_url:photoUrl});
      if(error)throw error;
-     msg.textContent="Golfer registered in directory (Not playing). Existing draft and scores unchanged. Create a login using the new golfer’s directory row below. Future tournament enrollment is separate.";
+     msg.textContent="Golfer registered as Not playing. Creating login…";
+     try{
+       await createTemporaryDirectoryLogin(data);
+       msg.textContent="Golfer registered as Not playing. Login is ready.";
+     }catch(e){
+       msg.textContent="Golfer registered as Not playing. Use Create Login on the golfer’s row to retry.";
+     }
      $("newGolferName").value="";$("newGolferHcp").value="";$("newGolferBand").value="";$("newGolferPhoto").value="";
      const directory=$("directoryGolferList");
      if(directory)await refreshGolferDirectory(true);
