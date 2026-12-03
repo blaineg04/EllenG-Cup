@@ -1347,6 +1347,9 @@ body:has(#appHub:not(.hidden)) #simpleHubBackBtn{display:none!important}
 .completed-score-entry > :not(.completed-score-message){display:none!important}
 .completed-score-entry > .completed-score-message{display:block}
 .completed-tournament #captainDashboardCard{display:none!important}
+#extrasNoActiveTournament{display:none}
+.completed-tournament #extrasNoActiveTournament{display:block}
+.completed-tournament #tournamentExtrasContent{display:none!important}
 #appHub[aria-busy="true"] #hubSignedInAs{display:none!important}
 </style>
 
@@ -3344,6 +3347,11 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
         </div>
         <div class="row" style="gap:6px"><button id="extrasBackButton" class="secondary" type="button">← Extras</button><button id="closeTournamentExtras" class="secondary" type="button">← Home</button></div>
       </div>
+    </div>
+    <div id="extrasNoActiveTournament" class="card">
+      <h3>No active tournament</h3>
+      <p>Tournament Extras will update when the commissioner opens the next tournament.</p>
+      <button id="extrasTournamentHistory" class="secondary" type="button">Tournament History</button>
     </div>
     <div id="extrasMenuGrid" aria-label="Tournament extras"></div>
     <div class="extras-scroll">
@@ -6834,6 +6842,7 @@ function initTournamentExtrasScreen(){
  showExtrasDashboard();
 }
 initTournamentExtrasScreen();
+$("extrasTournamentHistory").addEventListener("click",()=>showView("history"));
 if($("playerExtrasToggle"))$("playerExtrasToggle").addEventListener("click",()=>{const v=$("extrasView");if(v?._resetExtrasDetail)v._resetExtrasDetail();showView("extras")});
 if($("extrasBackButton"))$("extrasBackButton").addEventListener("click",()=>{const v=$("extrasView");if(v?._resetExtrasDetail)v._resetExtrasDetail()});
 if($("closeTournamentExtras"))$("closeTournamentExtras").addEventListener("click",()=>{const v=$("extrasView");if(v?._resetExtrasDetail)v._resetExtrasDetail();showView("home")});
