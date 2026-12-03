@@ -1,8 +1,19 @@
-const cfg=window.ELLENG_CONFIG;
+const originalDraftConfig=window.ELLENG_CONFIG;
+const currentDraftRequested=typeof location!=="undefined"&&new URLSearchParams(location.search).get("current")==="1";
+const cfg=currentDraftRequested?{...originalDraftConfig,draftId:null}:originalDraftConfig;
 const supabaseKey=cfg?.supabasePublishableKey||cfg?.supabaseAnonKey;
 if(!cfg?.supabaseUrl||!supabaseKey)throw new Error("EllenG Supabase configuration is missing.");
 const db=window.supabase.createClient(cfg.supabaseUrl,supabaseKey);
 globalThis.EllenGHealth?.attach(db);
+async function resolveCurrentDraft(){
+ if(!currentDraftRequested)return !!cfg.draftId;
+ const {data,error}=await db.rpc("elleng_current_tournament");
+ if(error)throw error;
+ const scope=data?.scoring_id;
+ if(typeof scope!=="string"||!/^event-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(scope))return false;
+ cfg.draftId=scope;
+ return true;
+}
 const bands=["A","B","C","D"];
 const bandRanges={A:"0–9",B:"10–17",C:"18–25",D:"26+"};
 function bandRange(b){return bandRanges[b]||"—"}
