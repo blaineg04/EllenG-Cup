@@ -7055,6 +7055,30 @@ async function refreshGolferDirectory(force=false){
        }catch(e){status.textContent=e.message; }
        finally{password.value="";button.disabled=false;}
      });
+     if(DRAFT_ID===LEGACY_DRAFT_ID && playerAccounts.length){
+       const accountSelect=document.createElement("select");
+       accountSelect.setAttribute("aria-label","Existing login for "+g.name);
+       accountSelect.add(new Option("Select existing login",""));
+       for(const account of playerAccounts){
+         const name=draftState?.golfers?.[account.golfer_index]?.name||account.display_name||"Golfer";
+         accountSelect.add(new Option(account.username?name+" ("+account.username+")":name,String(account.golfer_index)));
+       }
+       const link=document.createElement("button");
+       link.type="button";link.className="secondary";link.textContent="Link Existing Login";
+       link.addEventListener("click",async()=>{
+         if(!isCommissioner||link.disabled||accountSelect.value==="")return;
+         link.disabled=true;
+         try{
+           const {error}=await db.rpc("elleng_link_legacy_directory_account",{
+             p_directory_id:g.id,p_golfer_index:Number(accountSelect.value)
+           });
+           if(error)throw error;
+           await refreshGolferDirectory(true);
+         }catch(e){status.textContent=e?.message||"Unable to link existing login.";}
+         finally{link.disabled=false;}
+       });
+       li.append(accountSelect,link);
+     }
      li.append(username,password,button,status);
    }
    list.append(li);
