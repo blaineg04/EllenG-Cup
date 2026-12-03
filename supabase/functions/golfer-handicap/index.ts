@@ -45,7 +45,7 @@ Deno.serve(async(req:Request)=>{
     if(directoryError)throw directoryError;
     if(directory){
       const {data:saved,error}=await service.from("elleng_golfer_directory")
-        .update({band:handicap?band:"",handicap,updated_at:new Date().toISOString()})
+        .update({band,handicap,updated_at:new Date().toISOString()})
         .eq("id",directory.id).eq("player_user_id",user.id).select("id,name,band,handicap").single();
       if(error)throw error;
       return json({ok:true,...saved,golfer_name:saved.name,directory:true});
@@ -58,12 +58,12 @@ Deno.serve(async(req:Request)=>{
     const closed=(events||[]).some(event=>["complete","completed","archived"].includes(String(event.status||"").toLowerCase()));
     if(closed){
       const {data:saved,error}=await service.from("elleng_golfer_directory")
-        .insert({owner_id:draft.owner_id,name:base.golferName,photo_url:String(base.golfer.photo_url||""),player_user_id:user.id,band:handicap?band:"",handicap})
+        .insert({owner_id:draft.owner_id,name:base.golferName,photo_url:String(base.golfer.photo_url||""),player_user_id:user.id,band,handicap})
         .select("id,name,band,handicap").single();
       if(error?.code==="23505"){
         // A concurrent save may have created the profile first. Only update a row linked to this user.
         const {data:existing,error:retryError}=await service.from("elleng_golfer_directory")
-          .update({band:handicap?band:"",handicap,updated_at:new Date().toISOString()})
+          .update({band,handicap,updated_at:new Date().toISOString()})
           .eq("player_user_id",user.id).select("id,name,band,handicap").maybeSingle();
         if(retryError)throw retryError;
         if(existing)return json({ok:true,...existing,golfer_name:existing.name,directory:true});
