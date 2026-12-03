@@ -1347,6 +1347,7 @@ body:has(#appHub:not(.hidden)) #simpleHubBackBtn{display:none!important}
 .completed-score-entry > :not(.completed-score-message){display:none!important}
 .completed-score-entry > .completed-score-message{display:block}
 .completed-tournament #captainDashboardCard{display:none!important}
+#appHub[aria-busy="true"] #hubSignedInAs{display:none!important}
 </style>
 
 <link rel="manifest" href="manifest.webmanifest">
@@ -3112,7 +3113,7 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
 
     <h1>Welcome to the EllenG Cup</h1>
     <p class="app-hub-sub">Choose where you want to go.</p>
-    <div id="hubSignedInAs" class="hub-signed-in" role="status">Checking your sign-in…</div>
+    <div id="hubSignedInAs" class="hub-signed-in" role="status"></div>
     <div id="appStartup" class="hidden"><p class="app-hub-sub">The app is taking longer than expected to connect.</p><a href="/scoring?recover=1" class="secondary">Go to sign-in</a></div>
 
     <div id="hubNavigation" class="app-hub-grid" inert>
@@ -7501,7 +7502,6 @@ if($("resetAllRsvps"))$("resetAllRsvps").addEventListener("click",resetAllRsvps)
    if(result?.error)throw result.error;
    if(session){
      user=session.user;
-     $("hubSignedInAs").textContent="Signed in. Loading tournament…";
      await withStartupTimeout(enterApp(),12000);
    }else{
      user=null;
