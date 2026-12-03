@@ -1347,9 +1347,6 @@ body:has(#appHub:not(.hidden)) #simpleHubBackBtn{display:none!important}
 .completed-score-entry > :not(.completed-score-message){display:none!important}
 .completed-score-entry > .completed-score-message{display:block}
 .completed-tournament #captainDashboardCard{display:none!important}
-#extrasWaitingCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px}
-#extrasWaitingCards h3{margin:0;font-size:1rem}
-#extrasWaitingCards p{margin:4px 0 0}
 #extrasNoActiveTournament{display:none}
 .completed-tournament #extrasNoActiveTournament{display:block}
 #appHub[aria-busy="true"] #hubSignedInAs{display:none!important}
@@ -3352,13 +3349,12 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
     </div>
     <div id="extrasNoActiveTournament" class="card">
       <h3>No active tournament</h3>
-      <p>Tournament Extras will update when the commissioner opens the next tournament.</p>
+      <p>Live stats will appear in the next tournament.</p>
       <button id="extrasTournamentHistory" class="secondary" type="button">Tournament History</button>
     </div>
     <div id="extrasMenuGrid" aria-label="Tournament extras"></div>
     <div class="extras-scroll">
       <div id="tournamentExtrasContent" class="extras-grid" style="display:none!important"></div>
-      <div id="extrasWaitingCards" class="extras-grid" style="display:none!important"></div>
     </div>
   </div>
 </section>
@@ -6240,6 +6236,7 @@ function renderHome(){
 
 
 function renderHoleMatchup(){
+ if(tournamentIsComplete())return;
  if(typeof isShamblePoints==="function"&&isShamblePoints()){const sel=$("matchupHoleSelect");if(!sel.options.length)sel.innerHTML=Array.from({length:18},(_,i)=>`<option value="${i+1}">Hole ${i+1}</option>`).join("");const h=Number(sel.value||1);$("holeMatchup").innerHTML=pointsHoleCards(true,h);return}
  const root=$("holeMatchup"),sel=$("matchupHoleSelect");if(!root||!sel)return;
  if(!sel.options.length){sel.innerHTML=Array.from({length:18},(_,i)=>`<option value="${i+1}">Hole ${i+1}</option>`).join("");}
@@ -6347,17 +6344,37 @@ function safeFeatureRender(name,fn){
  try{fn()}
  catch(e){console.warn(`${name} render skipped`,e)}
 }
+function renderEmptyTournamentExtras(){
+ const levels=["Hot Team","Chasing"];
+ $("teamMomentumMeter").innerHTML=levels.map(label=>`<div class="momentum-row"><div class="momentum-name">${label}</div><div class="momentum-track"><div class="momentum-fill" style="width:0%"></div></div><div class="momentum-hot">—</div></div>`).join("");
+ $("momentumTracker").innerHTML=levels.map((label,i)=>`<div class="momentum-card" style="--accent:${i===0?"var(--gold)":"#087c42"}"><span>${i===0?"🔥":"⬆️"} ${label}</span><strong>—</strong><div class="status">Waiting on scores</div></div>`).join("");
+ $("featuredMatchup").innerHTML='<div class="wow-main">— <span style="color:var(--gold)">vs</span> —</div><div class="wow-sub">Waiting on scores</div>';
+ $("playerSpotlight").innerHTML='<div class="wow-main"><span class="player-photo-thumb" aria-hidden="true">—</span> No player spotlight yet</div><div class="wow-sub">🔥 Hot Hand</div>';
+ $("whatChangedFeed").innerHTML='<div class="event-item"><div class="event-icon">⛳</div><div><strong>No scoring updates yet</strong></div></div>';
+ $("onTheClock").innerHTML='<div class="wow-main">—</div><div class="wow-sub">Key moments will appear during play.</div>';
+ $("paceTracker").innerHTML='<div class="pace-row"><div><strong>No active groups</strong></div><span class="badge">WAITING</span></div>';
+ $("leadChangeAlert").classList.remove("show");
+ $("leadChangeMain").textContent="—";
+ $("leadChangeSub").textContent="Waiting on scores";
+ $("tournamentPulse").innerHTML='<div class="pulse-item"><div class="pulse-icon">⛳</div><div class="pulse-main"><strong>No scoring activity yet</strong></div></div>';
+ $("holeMatchup").innerHTML='<div class="note">Waiting on scores</div>';
+ $("matchupHoleSelect").replaceChildren(new Option("—",""));
+ $("matchupHoleSelect").disabled=true;
+ $("recapStatusBadge").textContent="WAITING";
+ $("recapSub").textContent="Builds automatically as scores are posted.";
+ $("postRoundRecap").innerHTML='<div class="recap-stats"><div class="recap-stat"><div class="status">Leader</div><strong>—</strong></div><div class="recap-stat"><div class="status">Holes complete</div><strong>0 / 18</strong></div></div>';
+ $("winnerGraphicPreview").replaceChildren();
+ $("shareRecapMsg").textContent="";
+ $("winnerGraphicMsg").textContent="";
+ $("awardsStatus").textContent="WAITING";
+ $("tournamentAwards").innerHTML=["BEST FRONT 9","BEST BACK 9","BIRDIE LEADER","EAGLE WATCH","GATOR KILLER","CARGO KING"].map(title=>`<div class="award-card" style="--accent:var(--gold)"><div class="award-kicker">${title}</div><strong>—</strong><span>Waiting on scores</span></div>`).join("");
+}
+
 function renderAll(){
  const completed=tournamentIsComplete();
  document.body.classList.toggle("completed-tournament",completed);
- const extrasContent=$("tournamentExtrasContent"),extrasWaiting=$("extrasWaitingCards");
- if(completed){
-   extrasContent.style.setProperty("display","none","important");
-   extrasWaiting.style.removeProperty("display");
- }else{
-   extrasWaiting.style.setProperty("display","none","important");
-   extrasContent.style.removeProperty("display");
- }
+ $("sharePostRoundRecap").disabled=completed;
+ $("generateWinnerGraphic").disabled=completed;
  // Directory is read-only here; never refresh it through draft-state saves.
  if(isCommissioner){void refreshGolferDirectory();if(!futureEventInitialLoadDone){futureEventInitialLoadDone=true;void refreshFutureEvents();}}
  if($("tournamentSubtitle"))$("tournamentSubtitle").textContent=`LIVE TOURNAMENT SCORING • 18 HOLES`;
@@ -6386,7 +6403,6 @@ function renderAll(){
  renderHome();
  renderNextEvent();
  renderLeaderSpotlight();
- renderTeamMomentumMeter();
  renderLeaderboard();
  renderDigitalScorecard();
  renderBroadcast();
@@ -6408,20 +6424,28 @@ function renderAll(){
  safeFeatureRender("Commissioner Control Room",renderCommissionerControlRoom);
 
  // OPTIONAL EXPERIENCE FEATURES: no feature is allowed to interrupt core scoring.
- safeFeatureRender("Featured Matchup",renderFeaturedMatchup);
- safeFeatureRender("Player Spotlight",renderPlayerSpotlight);
- safeFeatureRender("What Changed",renderWhatChangedFeed);
- safeFeatureRender("On the Clock",renderOnTheClock);
- safeFeatureRender("Pace Tracker",renderPaceTracker);
- safeFeatureRender("Lead Change",renderLeadChangeAlert);
- safeFeatureRender("Momentum Tracker",renderMomentumTracker);
- safeFeatureRender("Tournament Pulse",renderTournamentPulse);
- safeFeatureRender("Tournament Recap",renderTournamentRecap);
- safeFeatureRender("Tournament Awards",renderTournamentAwards);
+ if(completed){
+  renderEmptyTournamentExtras();
+ }else{
+  const holeSelect=$("matchupHoleSelect");
+  if(holeSelect.disabled){holeSelect.replaceChildren();holeSelect.disabled=false;}
+  renderTeamMomentumMeter();
+  safeFeatureRender("Hole Matchup",renderHoleMatchup);
+  safeFeatureRender("Featured Matchup",renderFeaturedMatchup);
+  safeFeatureRender("Player Spotlight",renderPlayerSpotlight);
+  safeFeatureRender("What Changed",renderWhatChangedFeed);
+  safeFeatureRender("On the Clock",renderOnTheClock);
+  safeFeatureRender("Pace Tracker",renderPaceTracker);
+  safeFeatureRender("Lead Change",renderLeadChangeAlert);
+  safeFeatureRender("Momentum Tracker",renderMomentumTracker);
+  safeFeatureRender("Tournament Pulse",renderTournamentPulse);
+  safeFeatureRender("Tournament Recap",renderTournamentRecap);
+  safeFeatureRender("Tournament Awards",renderTournamentAwards);
+ }
+ $("tournamentExtrasContent").style.removeProperty("display");
  safeFeatureRender("Hole Battle",renderHoleBattleTimeline);
  safeFeatureRender("Clubhouse",renderClubhouse);safeFeatureRender("Groups",renderGroupAssignments);safeFeatureRender("Tournament MVP",renderTournamentMvp);safeFeatureRender("Best Worst Recap",renderBestWorstHoleRecap);
  safeFeatureRender("Course Hole Card",renderCourseHoleCard);
- safeFeatureRender("Hole Matchup",renderHoleMatchup);
  safeFeatureRender("Draft History",renderDraftHistory);
  safeFeatureRender("Player Profile Cards",renderPlayerProfileCards);
  safeFeatureRender("Live Alerts",checkLiveAlerts);safeFeatureRender("Big Moments",checkBigMoments);
@@ -6852,34 +6876,6 @@ function initTournamentExtrasScreen(){
  const dest=$("tournamentExtrasContent"),menu=$("extrasMenuGrid"),view=$("extrasView");if(!dest||!menu||!view)return;
  const ids=["teamMomentumCard","featuredMatchupCard","playerSpotlightCard","whatChangedCard","onTheClockCard","paceTrackerCard","leadChangeAlert","momentumCard","tournamentPulseCard","postRoundRecapCard","awardsCard"];
  ids.forEach(id=>{const el=$(id);if(el)dest.appendChild(el)});
- const waitingMessages={
-   teamMomentumCard:"Team momentum will appear after scoring starts.",
-   featuredMatchupCard:"Matchups will appear when teams start scoring.",
-   playerSpotlightCard:"Player highlights will appear as scores are posted.",
-   whatChangedCard:"Live updates will appear as scores are posted.",
-   onTheClockCard:"Key moments will appear during the round.",
-   paceTrackerCard:"Group progress will appear when play begins.",
-   leadChangeAlert:"Lead changes will appear during the round.",
-   momentumCard:"Recent-hole results will appear as holes are completed.",
-   tournamentPulseCard:"Scoring updates and hole matchups will appear during play.",
-   postRoundRecapCard:"The recap will build as scores are posted.",
-   awardsCard:"Awards will appear as the round develops."
- };
- const waitingCards=$("extrasWaitingCards");
- for(const card of dest.children){
-   // Copy only the static title. Score, player and team content stays in the live cards.
-   const heading=card.querySelector("h2,.lead-title");
-   if(!heading)continue;
-   const emptyCard=document.createElement("div");
-   emptyCard.className="card";
-   const title=document.createElement("h3");
-   title.textContent=heading.textContent;
-   const note=document.createElement("p");
-   note.className="status";
-   note.textContent=waitingMessages[card.id];
-   emptyCard.append(title,note);
-   waitingCards.appendChild(emptyCard);
- }
  menu.innerHTML="";
  menu.style.setProperty("display","none","important");
  const scroll=view.querySelector(".extras-scroll");
