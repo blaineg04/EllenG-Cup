@@ -3954,7 +3954,9 @@ const db=window.supabase.createClient(cfg.supabaseUrl,supabaseKey);
 window.EllenGResetRequests?.init(db);
 globalThis.EllenGHealth?.attach(db);
 connection("✓ App connected — live scoring ready.",true);
-const TOURNAMENT_ID="elleng-cup-live", DRAFT_ID="elleng-cup";
+const LEGACY_TOURNAMENT_ID="elleng-cup-live", LEGACY_DRAFT_ID="elleng-cup";
+let TOURNAMENT_ID=LEGACY_TOURNAMENT_ID, DRAFT_ID=LEGACY_DRAFT_ID;
+const openCurrentScoring=new URLSearchParams(location.search).get("current")==="1";
 let tournament=null, scores=[], playerScores=[], pairScores=[], trashMessages=[], playerAccounts=[], publicRoster=[], publicRosterUnavailable=false, teams=Array.from({length:6},(_,i)=>({name:`Team ${i+1}`})), draftState=null, draftUpdatedAt=null, user=null, captainTeam=null, isCommissioner=false, currentGolferIndex=null, currentUsername="", mustChangePassword=false, hole=1;
 let scoreSaveBusy=false, lastSuccessfulSyncAt=null;
 let tournamentArchives=[], trashReactions=[];
@@ -4749,7 +4751,7 @@ function queueOfflineScore(payload){const q=offlineQueue();q.push({...payload,qu
 async function flushOfflineScores(){
  if(!navigator.onLine||!user)return;let q=offlineQueue();if(!q.length){renderOfflineState();return}
  const keep=[];for(const item of q){
- if(item.tournament_id==="elleng-cup-live"){keep.push(item);continue;}
+ if(item.tournament_id!==TOURNAMENT_ID || TOURNAMENT_ID===LEGACY_TOURNAMENT_ID){keep.push(item);continue;}
  try{const {data,error}=await db.functions.invoke("golfer-handicap",{body:item});if(error||data?.error)throw error||new Error(data.error)}catch(e){keep.push(item)}}
  setOfflineQueue(keep);if(!keep.length){await loadScores();renderAll();pushInAppAlert("Offline scores synced","All queued scores reached the server.")}
 }
@@ -6319,13 +6321,14 @@ async function openTournamentLanding(){
    $("tournamentLandingTitle").textContent=data.title;
    status.textContent=formatTournamentDate(data.event_date);
    const names=Array.isArray(data.players)?data.players:[];
-   root.innerHTML=`<h3>Scoreboard</h3><p>No scores entered yet.</p><h3>Players</h3>${names.length?"<ul>"+names.map(name=>"<li>"+esc(name)+"</li>").join("")+"</ul>":"<p>No players enrolled yet.</p>"}`;
+   root.innerHTML=`<h3>Scoreboard</h3>${data.scoring_id?'<a href="./scoring.html?current=1">Open scoring and standings</a>':'<p>Scoring is unavailable for this event.</p>'}<h3>Players</h3>${names.length?"<ul>"+names.map(name=>"<li>"+esc(name)+"</li>").join("")+"</ul>":"<p>No players enrolled yet.</p>"}`;
  }catch(e){
    if(isCurrent())$("tournamentLandingStatus").textContent="Current tournament unavailable. Try again.";
  }
 }
 
 async function openTournamentHistory(){
+ if(TOURNAMENT_ID!==LEGACY_TOURNAMENT_ID){location.assign("./scoring.html");return;}
  const isCurrent=prepareTournamentLanding("History","Loading November 20 results…");
  try{
    if(!draftState||!tournament)await loadBase();
@@ -6362,13 +6365,41 @@ $("tournamentManageBtn").addEventListener("click",async()=>{
  subscribeLive();
 });
 
+async function enterCurrentScoring(){
+ const {data,error}=await db.rpc("elleng_current_tournament");
+ if(error)throw error;
+ const scope=data?.scoring_id;
+ if(typeof scope!=="string" || !/^event-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(scope)){
+   await openTournamentLanding();
+   return;
+ }
+ // The authorized current event is the only source of an editable scoring scope.
+ TOURNAMENT_ID=scope;
+ DRAFT_ID=scope;
+ await loadBase();
+ await Promise.all([loadScores(),loadPublicRoster(),loadRsvps(),loadGroupAssignments(),loadTrashTalk()]);
+ $("loginCard").classList.add("hidden");
+ $("tournamentLanding").classList.add("hidden");
+ $("independentProfileCard").classList.add("hidden");
+ $("app").classList.remove("hidden");
+ $("app").style.display="";
+ setMobileNavVisible(true);
+ renderAll();
+ forceSignedInHome();
+ subscribeLive();
+}
+
 async function enterApp(){
 document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobileNavVisible(false);
  
  $("loginMsg").textContent="Signed in — loading tournament…";
  try{
   $("independentProfileCard").classList.add("hidden");
-  if(await showIndependentGolferProfile()){await openTournamentLanding();return;}
+  if(await showIndependentGolferProfile()){
+    if(openCurrentScoring)await enterCurrentScoring();
+    else await openTournamentLanding();
+    return;
+  }
   await loadBase();
   await Promise.all([
     loadPublicRoster(),
@@ -6385,7 +6416,8 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
     $("changeAccountPasswordMsg").textContent=`Signed in as ${visibleLogin()}. Choose your new password to continue.`;
   }else{
     $("passwordChangeCard").classList.add("hidden");
-    await openTournamentLanding();
+    if(openCurrentScoring)await enterCurrentScoring();
+    else await openTournamentLanding();
   }
  }catch(e){
   console.error("Tournament load failed:",e);
@@ -6395,8 +6427,12 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
 }
 
 function closeAppHub(){const h=$("appHub");if(h)h.classList.add("hidden");setGlobalMenuVisible(true)}
-if($("simpleHubBackBtn"))$("simpleHubBackBtn").addEventListener("click",()=>openTournamentLanding());
+if($("simpleHubBackBtn"))$("simpleHubBackBtn").addEventListener("click",()=>{
+ if(openCurrentScoring){location.assign("./scoring.html");return;}
+ void openTournamentLanding();
+});
 function openAppHub(){
+ if(openCurrentScoring){location.assign("./scoring.html");return;}
  if(!user){enterViewer();return}
  if($("hubSignedInAs"))$("hubSignedInAs").textContent=`Signed in as ${visibleLogin()}`;
  const h=$("appHub");if(h)h.classList.remove("hidden");setGlobalMenuVisible(false);
@@ -6477,7 +6513,7 @@ $("changeAccountPasswordBtn").addEventListener("click",async()=>{
  try{
    const {error}=await db.auth.updateUser({password:p1});if(error)throw error;
    const {data,error:profileError}=await db.functions.invoke("player-profile",{body:{action:"password_changed",draft_id:DRAFT_ID}});if(profileError)throw profileError;if(data?.error)throw new Error(data.error);
-   mustChangePassword=false;$("newAccountPassword").value="";$("confirmAccountPassword").value="";$("passwordChangeCard").classList.add("hidden");await openTournamentLanding();
+   mustChangePassword=false;$("newAccountPassword").value="";$("confirmAccountPassword").value="";$("passwordChangeCard").classList.add("hidden");if(openCurrentScoring)await enterCurrentScoring();else await openTournamentLanding();
  }catch(e){msg.textContent=e?.message||"Unable to change password."}
  finally{btn.disabled=false}
 });
