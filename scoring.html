@@ -3114,7 +3114,7 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
     <h1>Welcome to the EllenG Cup</h1>
     <p class="app-hub-sub">Choose where you want to go.</p>
     <div id="hubSignedInAs" class="hub-signed-in" role="status"></div>
-    <div id="appStartup" class="hidden"><p class="app-hub-sub">The app is taking longer than expected to connect.</p><a href="/scoring?recover=1" class="secondary">Go to sign-in</a></div>
+    <div id="appStartup" class="hidden"><p class="app-hub-sub" role="status">Couldn’t connect to EllenG Cup.</p><a href="/scoring" class="secondary" style="display:inline-block;margin-bottom:12px">Retry</a></div>
 
     <div id="hubNavigation" class="app-hub-grid" inert>
       <button type="button" class="app-hub-btn tour-card" id="hubDraft">
@@ -3147,7 +3147,7 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
     </div>
   </div>
 </div>
-<script>setTimeout(()=>{const hub=document.getElementById("appHub");if(hub.getAttribute("aria-busy")==="true"&&!hub.classList.contains("hidden"))document.getElementById("appStartup").classList.remove("hidden");},8000);</script>
+<script>setTimeout(()=>{const hub=document.getElementById("appHub");if(hub.getAttribute("aria-busy")==="true"&&!hub.classList.contains("hidden"))document.getElementById("appStartup").classList.remove("hidden");},22000);</script>
 
 <header class="top"><div class="brand">
 <img src="gator.png" alt="EllenG Cup gator logo">
@@ -7501,10 +7501,6 @@ if($("resetAllRsvps"))$("resetAllRsvps").addEventListener("click",resetAllRsvps)
      const clean=new URL(location.href);
      clean.searchParams.delete("recover");
      window.history.replaceState(null,"",clean);
-     clearInternalMenuFlag();
-     await enterViewer();
-     $("loginMsg").textContent="Sign in to reconnect to EllenG Cup.";
-     return;
    }
    const result=await withStartupTimeout(db.auth.getSession(),8000);
    clearInternalMenuFlag();
@@ -7521,8 +7517,8 @@ if($("resetAllRsvps"))$("resetAllRsvps").addEventListener("click",resetAllRsvps)
    console.error("Session restore error:",e);
    clearInternalMenuFlag();
    user=null;
-   await enterViewer();
-   $("loginMsg").textContent="EllenG Cup could not finish opening. Sign in to reconnect.";
+   $("appHub").setAttribute("aria-busy","false");
+   $("appStartup").classList.remove("hidden");
  }
 })();
 })();
