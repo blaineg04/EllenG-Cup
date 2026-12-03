@@ -778,6 +778,7 @@ async function whoami(){const authEpoch=captainAuthEpoch,lookupId=++captainRoleL
  // A restored/cached identity cannot authorize a captain while this tab is
  // hidden or offline, even if browser lifecycle events have not fired.
  if(document.visibilityState==="hidden"||(typeof navigator!=="undefined"&&navigator.onLine===false))return false;
+ await selectCurrentDraft();
  if(await draftTournamentIsComplete()){
   document.getElementById("msg").textContent="No active tournament. Captain picks open with the next event.";
   return false;
