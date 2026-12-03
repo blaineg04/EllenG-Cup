@@ -803,7 +803,7 @@ function setDraftConnectionStatus(state,label){
 // channel must fetch the authoritative draft before advertising LIVE.
 let viewerChannel=null,viewerEpoch=0,viewerClockStarted=false;
 function viewerMaySync(){
- return document.visibilityState!=="hidden"&&
+ return !!cfg.draftId&&document.visibilityState!=="hidden"&&
   (typeof navigator==="undefined"||navigator.onLine!==false);
 }
 function stopViewerSubscription(label){
@@ -846,6 +846,19 @@ if(typeof document.addEventListener==="function"){
  });
 }
 (async()=>{
+ try{
+  if(!await resolveCurrentDraft()){
+   setDraftConnectionStatus("offline","NO ACTIVE TOURNAMENT");
+   document.getElementById("onclock").textContent="No active tournament";
+   document.getElementById("meta").textContent="Draft picks and teams appear when the commissioner creates the next tournament.";
+   return;
+  }
+ }catch(e){
+  setDraftConnectionStatus("offline","SYNC ERROR");
+  document.getElementById("onclock").textContent="Draft unavailable";
+  document.getElementById("meta").textContent="Sign in from Main Menu or reload to retry.";
+  return;
+ }
  // A transient first-read failure must not strand the viewer: Realtime catch-up retries.
  if(viewerMaySync()){
   const initialEpoch=viewerEpoch;
