@@ -3,6 +3,11 @@ const supabaseKey=cfg?.supabasePublishableKey||cfg?.supabaseAnonKey;
 if(!cfg?.supabaseUrl||!supabaseKey)throw new Error("EllenG Supabase configuration is missing.");
 const db=window.supabase.createClient(cfg.supabaseUrl,supabaseKey);
 globalThis.EllenGHealth?.attach(db);
+async function draftTournamentIsComplete(){
+ const {data,error}=await db.from("elleng_tournaments").select("status").eq("draft_id",cfg.draftId).maybeSingle();
+ if(error)throw error;
+ return ["complete","completed","archived"].includes(String(data?.status||"").toLowerCase());
+}
 const bands=["A","B","C","D"];
 const bandRanges={A:"0–9",B:"10–17",C:"18–25",D:"26+"};
 function bandRange(b){return bandRanges[b]||"—"}
