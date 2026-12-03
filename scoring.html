@@ -1347,6 +1347,9 @@ body:has(#appHub:not(.hidden)) #simpleHubBackBtn{display:none!important}
 .completed-score-entry > :not(.completed-score-message){display:none!important}
 .completed-score-entry > .completed-score-message{display:block}
 .completed-tournament #captainDashboardCard{display:none!important}
+#extrasWaitingCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px}
+#extrasWaitingCards h3{margin:0;font-size:1rem}
+#extrasWaitingCards p{margin:4px 0 0}
 #extrasNoActiveTournament{display:none}
 .completed-tournament #extrasNoActiveTournament{display:block}
 #appHub[aria-busy="true"] #hubSignedInAs{display:none!important}
@@ -3355,6 +3358,7 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
     <div id="extrasMenuGrid" aria-label="Tournament extras"></div>
     <div class="extras-scroll">
       <div id="tournamentExtrasContent" class="extras-grid" style="display:none!important"></div>
+      <div id="extrasWaitingCards" class="extras-grid" style="display:none!important"></div>
     </div>
   </div>
 </section>
@@ -6346,9 +6350,14 @@ function safeFeatureRender(name,fn){
 function renderAll(){
  const completed=tournamentIsComplete();
  document.body.classList.toggle("completed-tournament",completed);
- const extrasContent=$("tournamentExtrasContent");
- if(completed)extrasContent.style.setProperty("display","none","important");
- else extrasContent.style.removeProperty("display");
+ const extrasContent=$("tournamentExtrasContent"),extrasWaiting=$("extrasWaitingCards");
+ if(completed){
+   extrasContent.style.setProperty("display","none","important");
+   extrasWaiting.style.removeProperty("display");
+ }else{
+   extrasWaiting.style.setProperty("display","none","important");
+   extrasContent.style.removeProperty("display");
+ }
  // Directory is read-only here; never refresh it through draft-state saves.
  if(isCommissioner){void refreshGolferDirectory();if(!futureEventInitialLoadDone){futureEventInitialLoadDone=true;void refreshFutureEvents();}}
  if($("tournamentSubtitle"))$("tournamentSubtitle").textContent=`LIVE TOURNAMENT SCORING • 18 HOLES`;
@@ -6843,6 +6852,34 @@ function initTournamentExtrasScreen(){
  const dest=$("tournamentExtrasContent"),menu=$("extrasMenuGrid"),view=$("extrasView");if(!dest||!menu||!view)return;
  const ids=["teamMomentumCard","featuredMatchupCard","playerSpotlightCard","whatChangedCard","onTheClockCard","paceTrackerCard","leadChangeAlert","momentumCard","tournamentPulseCard","postRoundRecapCard","awardsCard"];
  ids.forEach(id=>{const el=$(id);if(el)dest.appendChild(el)});
+ const waitingMessages={
+   teamMomentumCard:"Team momentum will appear after scoring starts.",
+   featuredMatchupCard:"Matchups will appear when teams start scoring.",
+   playerSpotlightCard:"Player highlights will appear as scores are posted.",
+   whatChangedCard:"Live updates will appear as scores are posted.",
+   onTheClockCard:"Key moments will appear during the round.",
+   paceTrackerCard:"Group progress will appear when play begins.",
+   leadChangeAlert:"Lead changes will appear during the round.",
+   momentumCard:"Recent-hole results will appear as holes are completed.",
+   tournamentPulseCard:"Scoring updates and hole matchups will appear during play.",
+   postRoundRecapCard:"The recap will build as scores are posted.",
+   awardsCard:"Awards will appear as the round develops."
+ };
+ const waitingCards=$("extrasWaitingCards");
+ for(const card of dest.children){
+   // Copy only the static title. Score, player and team content stays in the live cards.
+   const heading=card.querySelector("h2,.lead-title");
+   if(!heading)continue;
+   const emptyCard=document.createElement("div");
+   emptyCard.className="card";
+   const title=document.createElement("h3");
+   title.textContent=heading.textContent;
+   const note=document.createElement("p");
+   note.className="status";
+   note.textContent=waitingMessages[card.id];
+   emptyCard.append(title,note);
+   waitingCards.appendChild(emptyCard);
+ }
  menu.innerHTML="";
  menu.style.setProperty("display","none","important");
  const scroll=view.querySelector(".extras-scroll");
