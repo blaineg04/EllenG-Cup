@@ -4972,10 +4972,19 @@ function renderPlayersDirectory(){
 function renderRankingsDirectory(){
  const root=$("rankingsDirectory");if(!root||!draftState)return;
  const q=($("rankingsSearch")?.value||"").trim().toLowerCase();
- const golfers=(Array.isArray(draftState.golfers)?draftState.golfers:[]).map((g,i)=>{const name=String(g?.name||"").trim();const ti=golferTeamIndex(i);return {...(g||{}),index:i,name,band:playerBandLabel(g),teamName:ti==null?"Available / Unassigned":(draftState?.teams?.[ti]?.name||`Team ${ti+1}`)}}).filter(g=>g.name&&(!q||g.name.toLowerCase().includes(q)||g.teamName.toLowerCase().includes(q)||g.band.toLowerCase().includes(q)));
- if(!golfers.length){root.innerHTML='<div class="note" style="margin-top:12px">No matching players found.</div>';return}
+ const golfers=(Array.isArray(draftState.golfers)?draftState.golfers:[]).map((g,i)=>{const name=String(g?.name||"").trim();const ti=golferTeamIndex(i);return {...(g||{}),index:i,name,band:playerBandLabel(g),teamName:ti==null?"Available / Unassigned":(draftState?.teams?.[ti]?.name||`Team ${ti+1}`)}}).filter(g=>g.name);
+ const draftNames=new Set(golfers.map(g=>g.name.toLowerCase()));
+ for(const player of publicRoster){
+  if(!player.directoryOnly)continue;
+  const name=player.displayName.trim();
+  if(!name||draftNames.has(name.toLowerCase()))continue;
+  const band=["A","B","C","D"].includes(player.rankBand)?player.rankBand:"—";
+  golfers.push({name,band,teamName:"Available / Unassigned"});
+ }
+ const matchingGolfers=golfers.filter(g=>!q||g.name.toLowerCase().includes(q)||g.teamName.toLowerCase().includes(q)||g.band.toLowerCase().includes(q));
+ if(!matchingGolfers.length){root.innerHTML='<div class="note" style="margin-top:12px">No matching players found.</div>';return}
  const order=["A","B","C","D","—"];
- root.innerHTML=`<div class="ranking-board-compact">${order.map(b=>{const list=golfers.filter(g=>g.band===b).sort((a,c)=>a.name.localeCompare(c.name));if(!list.length)return "";return `<section class="ranking-band-compact"><div class="ranking-band-compact-head"><span class="ranking-letter">${esc(b)}</span><div><strong>${b==="—"?"Unranked":`Band ${b}`}</strong><small>${list.length} player${list.length===1?"":"s"}</small></div></div><div class="ranking-name-chips">${list.map(g=>`<span class="ranking-name-chip" title="${esc(g.teamName)}">${esc(g.name)}</span>`).join("")}</div></section>`}).join("")}</div>`;
+ root.innerHTML=`<div class="ranking-board-compact">${order.map(b=>{const list=matchingGolfers.filter(g=>g.band===b).sort((a,c)=>a.name.localeCompare(c.name));if(!list.length)return "";return `<section class="ranking-band-compact"><div class="ranking-band-compact-head"><span class="ranking-letter">${esc(b)}</span><div><strong>${b==="—"?"Unranked":`Band ${b}`}</strong><small>${list.length} player${list.length===1?"":"s"}</small></div></div><div class="ranking-name-chips">${list.map(g=>`<span class="ranking-name-chip" title="${esc(g.teamName)}">${esc(g.name)}</span>`).join("")}</div></section>`}).join("")}</div>`;
 }
 
 function renderProgress(){
