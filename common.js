@@ -1,8 +1,17 @@
-const cfg=window.ELLENG_CONFIG;
+const cfg={...window.ELLENG_CONFIG};
 const supabaseKey=cfg?.supabasePublishableKey||cfg?.supabaseAnonKey;
 if(!cfg?.supabaseUrl||!supabaseKey)throw new Error("EllenG Supabase configuration is missing.");
 const db=window.supabase.createClient(cfg.supabaseUrl,supabaseKey);
 globalThis.EllenGHealth?.attach(db);
+async function selectCurrentDraft(){
+ const {data,error}=await db.rpc("elleng_current_tournament");
+ if(error)throw error;
+ const scope=data?.scoring_id;
+ if(scope==null)return;
+ if(typeof scope!=="string"||!/^event-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(scope))
+   throw new Error("Invalid current tournament ID.");
+ cfg.draftId=scope;
+}
 async function draftTournamentIsComplete(){
  const {data,error}=await db.from("elleng_tournaments").select("status").eq("draft_id",cfg.draftId).maybeSingle();
  if(error)throw error;
