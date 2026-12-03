@@ -52,7 +52,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/future_golfer_rpc_authorization.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/tournament_completion_isolation.sql
   mobile-lifecycle:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
