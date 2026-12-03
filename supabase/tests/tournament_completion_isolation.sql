@@ -38,6 +38,7 @@ after insert on public.elleng_future_events
 for each row execute function public.elleng_provision_event_scoring_scope();
 
 \ir ../migrations/20261203000000_hide_completed_current_event.sql
+\ir ../migrations/20261203000001_completed_event_history.sql
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
 do $$
 declare
@@ -72,10 +73,22 @@ begin
      or exists(select 1 from public.lifecycle_fixture_scores where tournament_id='event-'||next_id) then
     raise exception 'Next event must start with a new ID and an empty roster and scoreboard';
   end if;
+  if not exists(select 1 from public.elleng_completed_tournaments() h where h.tournament_id='event-'||second_id)
+     or exists(select 1 from public.elleng_completed_tournaments() h where h.tournament_id='event-'||next_id) then
+    raise exception 'History must retain the completed event after the next event opens';
+  end if;
   if (select to_jsonb(draft_row) from public.elleng_drafts draft_row where id='event-'||second_id) is distinct from history_before
      or (select score from public.lifecycle_fixture_scores where tournament_id='event-'||second_id and hole=1) is distinct from 4 then
     raise exception 'Completed draft or score was changed';
   end if;
 end
 $$;
+select set_config('request.jwt.claim.sub','99999999-9999-4999-8999-999999999999',true);
+do $
+begin
+  if exists(select 1 from public.elleng_completed_tournaments()) then
+    raise exception 'Unrelated authenticated accounts can see completed events';
+  end if;
+end
+$;
 rollback;
