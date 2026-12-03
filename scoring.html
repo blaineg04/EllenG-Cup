@@ -1343,8 +1343,6 @@ body:has(#appHub:not(.hidden)) #simpleHubBackBtn{display:none!important}
  #courseScorecard .course-table-mobile tbody th{font-weight:800;background:#f3f6f7}
 }
 
-#tournamentLanding .golfer-feature-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(142px,1fr));gap:8px;margin-top:18px}
-#tournamentLanding .golfer-feature-grid button{min-height:44px}
 body.golfer-between-events #clubhouseView .clubhouse-weather-card ~ .card{display:none!important}
 body.golfer-between-events #leaderboardView > :not(#myProfilePhotoCard):not(#myHandicapCard){display:none!important}
 </style>
@@ -3111,7 +3109,7 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
     <div class="tour-divider"><span></span><b>⚑</b><span></span></div>
 
     <h1>Welcome to the EllenG Cup</h1>
-    <p class="app-hub-sub">You’re signed in. Choose where you want to go.</p>
+    <p id="hubTournamentStatus" class="app-hub-sub" role="status">Loading current tournament…</p>
     <div id="hubSignedInAs" class="hub-signed-in"></div>
 
     <div class="app-hub-grid">
@@ -3141,6 +3139,8 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
     </div>
 
     <div class="hub-signout-wrap">
+      <button type="button" id="hubHistoryBtn" class="hub-signout-btn">History</button>
+      <button type="button" id="hubCommissionerBtn" class="hub-signout-btn hidden">Commissioner</button>
       <button type="button" id="hubSignOutBtn" class="hub-signout-btn">↪&nbsp; Sign Out</button>
     </div>
   </div>
@@ -3187,7 +3187,7 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
 
 <section id="tournamentLanding" class="card hidden" aria-labelledby="tournamentLandingTitle">
   <div class="row" aria-label="Tournament navigation">
-    <button id="currentTournamentBtn" type="button" class="secondary">Current Tournament</button>
+    <button id="currentTournamentBtn" type="button" class="secondary">← Main Menu</button>
     <button id="tournamentHistoryBtn" type="button" class="secondary">History</button>
     <button id="tournamentManageBtn" type="button" class="secondary hidden">Commissioner</button>
     <button id="tournamentLandingSignOut" type="button" class="secondary">Sign Out</button>
@@ -3195,20 +3195,6 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
   <h2 id="tournamentLandingTitle">Current Tournament</h2>
   <div id="tournamentLandingStatus" role="status"></div>
   <div id="tournamentLandingContent"></div>
-  <nav class="golfer-feature-grid" aria-label="Golfer features">
-    <button type="button" data-golfer-feature="profile" class="secondary">My Profile &amp; Handicap</button>
-    <button type="button" data-golfer-feature="players" class="secondary">Golfer Directory</button>
-    <button type="button" data-golfer-feature="clubhouse" class="secondary">Clubhouse</button>
-    <button type="button" data-golfer-feature="course" class="secondary">Course</button>
-    <button type="button" data-golfer-feature="rules" class="secondary">Tournament Rules</button>
-    <button type="button" data-golfer-event="leaderboard" class="secondary">My Score &amp; Leaderboard</button>
-    <button type="button" data-golfer-event="teams" class="secondary">Draft &amp; Teams</button>
-    <button type="button" data-golfer-event="scoring" class="secondary">Captain Scoring</button>
-    <button type="button" data-golfer-event="rankings" class="secondary">Player Rankings</button>
-    <button type="button" data-golfer-event="progress" class="secondary">Hole Progress</button>
-    <button type="button" data-golfer-event="trash" class="secondary">Trash Talk</button>
-    <button type="button" data-golfer-event="extras" class="secondary">Tournament Extras</button>
-  </nav>
   <p id="golferEventNotice" class="status" role="status"></p>
 </section>
 
@@ -6322,7 +6308,8 @@ function openGolferEventFeature(view){
    location.assign("./scoring.html?current=1&view="+encodeURIComponent(view));
    return;
  }
- $("golferEventNotice").textContent="This feature opens when the commissioner creates a tournament.";
+ const status=$("appHub").classList.contains("hidden")?$("golferEventNotice"):$("hubTournamentStatus");
+ status.textContent="No active tournament. This opens when the commissioner creates one.";
 }
 
 async function openGolferClubFeature(view){
@@ -6341,6 +6328,7 @@ async function openGolferClubFeature(view){
  tournamentLandingRequest++;
  document.body.classList.add("golfer-between-events");
  $("tournamentLanding").classList.add("hidden");
+ $("appHub").classList.add("hidden");
  $("app").classList.remove("hidden");
  $("app").style.display="";
  setMobileNavVisible(true);
@@ -6351,8 +6339,6 @@ async function openGolferClubFeature(view){
    $("myProfilePhotoCard").open=true;
  }
 }
-document.querySelectorAll("[data-golfer-feature]").forEach(button=>button.addEventListener("click",()=>openGolferClubFeature(button.dataset.golferFeature)));
-document.querySelectorAll("[data-golfer-event]").forEach(button=>button.addEventListener("click",()=>openGolferEventFeature(button.dataset.golferEvent)));
 
 function prepareTournamentLanding(title, loading){
  document.body.classList.remove("golfer-between-events","my-profile-open");
@@ -6374,21 +6360,21 @@ function prepareTournamentLanding(title, loading){
 
 async function openTournamentLanding(){
  golferCurrentEvent=null;
- const isCurrent=prepareTournamentLanding("Current Tournament","Loading current tournament…");
+ const isCurrent=prepareTournamentLanding("Current Tournament","");
+ $("tournamentLanding").classList.add("hidden");
+ $("appHub").classList.remove("hidden");
+ $("hubSignedInAs").textContent=`Signed in as ${visibleLogin()}`;
+ $("hubCommissionerBtn").classList.toggle("hidden",!isCommissioner);
+ const status=$("hubTournamentStatus");
+ status.textContent="Loading current tournament…";
  try{
    const {data,error}=await db.rpc("elleng_current_tournament");
    if(error)throw error;
    if(!isCurrent())return;
-   const status=$("tournamentLandingStatus");
-   const root=$("tournamentLandingContent");
    golferCurrentEvent=data;
-   if(!data){status.textContent="No active tournament";return;}
-   $("tournamentLandingTitle").textContent=data.title;
-   status.textContent=formatTournamentDate(data.event_date);
-   const names=Array.isArray(data.players)?data.players:[];
-   root.innerHTML=`<h3>Scoreboard</h3>${data.scoring_id?'<a href="./scoring.html?current=1">Open scoring and standings</a>':'<p>Scoring is unavailable for this event.</p>'}<h3>Players</h3>${names.length?"<ul>"+names.map(name=>"<li>"+esc(name)+"</li>").join("")+"</ul>":"<p>No players enrolled yet.</p>"}`;
+   status.textContent=data?.title||"No active tournament";
  }catch(e){
-   if(isCurrent())$("tournamentLandingStatus").textContent="Current tournament unavailable. Try again.";
+   if(isCurrent())status.textContent="Current tournament unavailable. Try again.";
  }
 }
 
@@ -6414,6 +6400,8 @@ async function openTournamentHistory(){
 
 $("currentTournamentBtn").addEventListener("click",openTournamentLanding);
 $("tournamentHistoryBtn").addEventListener("click",openTournamentHistory);
+$("hubHistoryBtn").addEventListener("click",openTournamentHistory);
+$("hubCommissionerBtn").addEventListener("click",()=>$("tournamentManageBtn").click());
 $("tournamentLandingSignOut").addEventListener("click",signOutFromHub);
 $("tournamentManageBtn").addEventListener("click",async()=>{
  if(!isCommissioner)return;
@@ -6421,6 +6409,7 @@ $("tournamentManageBtn").addEventListener("click",async()=>{
  try{await loadScores();}
  catch(e){$("tournamentLandingStatus").textContent="Commissioner view unavailable. Try again.";return;}
  if(request!==tournamentLandingRequest||!isCommissioner)return;
+ $("appHub").classList.add("hidden");
  $("tournamentLanding").classList.add("hidden");
  $("app").classList.remove("hidden");
  $("app").style.display="";
@@ -6500,9 +6489,8 @@ if($("simpleHubBackBtn"))$("simpleHubBackBtn").addEventListener("click",()=>{
 });
 function openAppHub(){
  if(openCurrentScoring){location.assign("./scoring.html");return;}
- if(!user){enterViewer();return}
- if($("hubSignedInAs"))$("hubSignedInAs").textContent=`Signed in as ${visibleLogin()}`;
- const h=$("appHub");if(h)h.classList.remove("hidden");setGlobalMenuVisible(false);
+ if(!user){enterViewer();return;}
+ void openTournamentLanding();
 }
 
 async function signOutFromHub(){
@@ -6524,19 +6512,12 @@ async function signOutFromHub(){
  }finally{buttons.forEach(button=>{button.disabled=false;button.textContent="Sign Out"})}
 }
 function openHubView(view){
- if(!user){enterViewer();return}
- if(view==="draft"){
-   window.location.href="./draft.html";
-   return;
- }
- if(view==="captain"){
-   window.location.href="./captain.html";
-   return;
- }
- closeAppHub();
- if(view==="clubhouse"){showView("clubhouse");return}
- if(view==="scoring"){showView("home");return}
+ if(!user){enterViewer();return;}
+ if(view==="clubhouse"){void openGolferClubFeature("clubhouse");return;}
+ const destination={draft:"teams",captain:"scoring",scoring:"leaderboard"}[view];
+ if(destination)openGolferEventFeature(destination);
 }
+
 function showView(name){
  if(document.body.classList.contains("golfer-between-events")){
    if(name==="home"){void openTournamentLanding();return;}
