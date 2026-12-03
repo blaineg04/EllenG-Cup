@@ -3963,6 +3963,7 @@ connection("✓ App connected — live scoring ready.",true);
 const LEGACY_TOURNAMENT_ID="elleng-cup-live", LEGACY_DRAFT_ID="elleng-cup";
 let TOURNAMENT_ID=LEGACY_TOURNAMENT_ID, DRAFT_ID=LEGACY_DRAFT_ID;
 const requestedHistoryId=new URLSearchParams(location.search).get("history");
+let archivedLegacyHistoryRef=null;
 let tournament=null, scores=[], playerScores=[], pairScores=[], trashMessages=[], playerAccounts=[], publicRoster=[], publicRosterUnavailable=false, teams=Array.from({length:6},(_,i)=>({name:`Team ${i+1}`})), draftState=null, draftUpdatedAt=null, user=null, captainTeam=null, isCommissioner=false, currentGolferIndex=null, currentUsername="", mustChangePassword=false, hole=1;
 let scoreSaveBusy=false, lastSuccessfulSyncAt=null;
 let tournamentArchives=[], trashReactions=[];
@@ -6536,7 +6537,15 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
   $("independentProfileCard").classList.add("hidden");
   TOURNAMENT_ID=LEGACY_TOURNAMENT_ID;
   DRAFT_ID=LEGACY_DRAFT_ID;
+  archivedLegacyHistoryRef=null;
   await loadBase();
+  if(tournamentIsComplete()){
+    archivedLegacyHistoryRef={
+      tournament_id:LEGACY_TOURNAMENT_ID,draft_id:LEGACY_DRAFT_ID,
+      name:draftState?.tournamentName||tournament?.name||"EllenG Cup",
+      event_date:draftState?.tournamentDate||null
+    };
+  }
   if(currentGolferIndex==null&&!isCommissioner && await showIndependentGolferProfile()){
     if(directoryPasswordPending)return;
     $("independentProfileCard").classList.add("hidden");
@@ -6599,6 +6608,7 @@ async function signOutFromHub(){
    $("directoryLoginReceipt").textContent="";
    $("directoryGroupAssignments").replaceChildren();
    directoryEditorRows=[];directoryEditorSignature="";
+   archivedLegacyHistoryRef=null;
    user=null;rsvpLoadRequest++;rsvps=[];eventRsvpCounts=null;captainTeam=null;isCommissioner=false;currentGolferIndex=null;currentUsername="";mustChangePassword=false;
    document.body.classList.add("login-mode");setMobileNavVisible(false);
    if($("appHub"))$("appHub").classList.add("hidden");
@@ -6645,7 +6655,10 @@ function completedTournamentMarkup(){
 async function completedTournamentRefs(){
  const {data,error}=await db.rpc("elleng_completed_tournaments");
  if(error)throw error;
- return Array.isArray(data)?data:[];
+ const events=Array.isArray(data)?data:[];
+ if(archivedLegacyHistoryRef&&!events.some(event=>event.tournament_id===archivedLegacyHistoryRef.tournament_id))
+   return [...events,archivedLegacyHistoryRef];
+ return events;
 }
 
 async function renderCompletedTournamentHistory(){
