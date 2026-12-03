@@ -1,10 +1,19 @@
 -- Run in the disposable directory test database only.
 begin;
 
+create role service_role nologin;
+
 alter table public.elleng_drafts add column updated_at timestamptz default now(), add column tournament_name text,
   add column tournament_date date, add column status text default 'setup';
 alter table public.elleng_tournaments add column draft_id text references public.elleng_drafts(id),
-  add column name text, add column status text default 'setup';
+  add column name text, add column status text default 'setup',
+  add column team_count integer not null default 2;
+create table public.elleng_player_hole_scores (
+  tournament_id text not null, team_index integer not null, hole integer not null,
+  golfer_index integer not null, score integer not null, updated_by uuid, updated_at timestamptz,
+  primary key(tournament_id,hole,team_index,golfer_index)
+);
+insert into public.elleng_player_hole_scores values ('elleng-cup-live',0,1,0,7,null,null);
 alter table auth.users add column email text;
 update auth.users set email='member@example.test' where id='22222222-2222-4222-8222-222222222222';
 create table public.elleng_player_accounts(
@@ -16,6 +25,8 @@ create table public.elleng_captains(draft_id text not null, user_id uuid not nul
 \ir ../migrations/20261202000001_provision_event_scoring_scope.sql
 \ir ../migrations/20261202000002_sync_event_enrollment_scoring.sql
 \ir ../migrations/20261202000003_link_legacy_directory_account.sql
+
+\i :score_rpc_sql
 
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
 
@@ -84,6 +95,10 @@ begin
     raise exception 'Unenrolled golfer is still eligible for the draft';
   end if;
   perform public.elleng_set_future_enrollment(second_event,golfer_id,true);
+  perform set_config('test.current_scoring_scope','event-'||second_event::text,true);
+  update public.elleng_drafts
+  set state=jsonb_set(state,'{teams}','[{"roster":[0]},{"roster":[]}]'::jsonb)
+  where id='event-'||second_event::text;
   if (select state from public.elleng_tournaments where id='elleng-cup-live') is distinct from historical_state then
     raise exception 'Historical tournament changed';
   end if;
@@ -97,6 +112,17 @@ begin
   if public.elleng_current_tournament()->'players' is distinct from '["Verified member"]'::jsonb then
     raise exception 'Linked golfer cannot see active roster';
   end if;
+  if not (public.elleng_save_own_score_atomic(
+    current_setting('test.current_scoring_scope'),current_setting('test.current_scoring_scope'),1,4
+  )->>'ok')::boolean then
+    raise exception 'Existing scoring function could not save the active event score';
+  end if;
+  begin
+    perform public.elleng_save_own_score_atomic(current_setting('test.current_scoring_scope'),'elleng-cup-live',1,5);
+    raise exception 'Scoring accepted a draft from the wrong tournament';
+  exception when insufficient_privilege then
+    null;
+  end;
 end
 $$;
 
@@ -112,6 +138,12 @@ $$;
 reset role;
 do $$
 begin
+ if (select score from public.elleng_player_hole_scores where tournament_id='elleng-cup-live') is distinct from 7 then
+   raise exception 'November score changed';
+ end if;
+ if (select score from public.elleng_player_hole_scores where tournament_id=current_setting('test.current_scoring_scope')) is distinct from 4 then
+   raise exception 'Current score was not saved in its own tournament';
+ end if;
  if has_function_privilege('anon','public.elleng_current_tournament()','execute') then
    raise exception 'Anonymous access is enabled';
  end if;
