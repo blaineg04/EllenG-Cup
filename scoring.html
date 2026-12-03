@@ -1343,6 +1343,10 @@ body:has(#appHub:not(.hidden)) #simpleHubBackBtn{display:none!important}
  #courseScorecard .course-table-mobile tbody th{font-weight:800;background:#f3f6f7}
 }
 
+.completed-score-message{display:none}
+.completed-score-entry > :not(.completed-score-message){display:none!important}
+.completed-score-entry > .completed-score-message{display:block}
+.completed-tournament #captainDashboardCard{display:none!important}
 </style>
 
 <link rel="manifest" href="manifest.webmanifest">
@@ -3193,6 +3197,7 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
 
 <div class="card top-tabs-card"><div class="tabs">
 <button class="tab active" data-view="home">Home</button>
+<button class="tab" data-view="history">History</button>
 <button class="tab" data-view="leaderboard">Leaderboard</button>
 <button class="tab" data-view="teams">Teams</button>
 <button id="playersTab" class="tab hidden" data-view="players">Players</button>
@@ -3204,6 +3209,10 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
 <button id="adminTab" class="tab hidden" data-view="admin">Commissioner</button>
 <button id="desktopMoreBtn" class="secondary" type="button" aria-haspopup="dialog" aria-controls="moreMenuBackdrop">More</button>
 </div></div>
+
+<section id="historyView" class="view hidden">
+  <div class="card"><h2>Tournament History</h2><div id="completedTournamentHistory"></div></div>
+</section>
 
 <section id="homeView" class="view">
 <div class="card home-hero">
@@ -3838,7 +3847,8 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
     <div class="more-sheet-head"><h3>More</h3><button id="moreMenuClose" class="more-sheet-close" type="button">Close</button></div>
     <div class="more-menu-grid">
       <button class="more-menu-btn" type="button" id="moreMyProfileBtn"><span>👤</span>My Profile</button>
-            <button class="more-menu-btn" type="button" data-more-view="course"><span>⛳</span>Course</button>
+            <button class="more-menu-btn" type="button" data-more-view="history">History</button>
+      <button class="more-menu-btn" type="button" data-more-view="course"><span>⛳</span>Course</button>
       <button class="more-menu-btn" type="button" data-more-view="rankings"><span>🏷️</span>Player Rankings</button>
       <button class="more-menu-btn" type="button" data-more-view="extras"><span>🏆</span>Tournament Extras</button>
       <button class="more-menu-btn" type="button" data-more-view="progress"><span>✅</span>Hole Progress</button>
@@ -4199,6 +4209,7 @@ function totals(){
  return teams.map((_,i)=>{let pts=0,thru=0;for(let h=1;h<=18;h++){const p=pointsForHole(h)[i];if(p!=null)pts+=p;const r=scores.find(x=>Number(x.team_index)===i&&Number(x.hole)===h&&validTeamScore(x.score));if(r)thru=Math.max(thru,h)}if(isFinalCargoTeam(i))pts+=finalCargoBonus();return{team:i,pts,thru}})
 }
 function renderLiveHoleScores(){
+ if(tournamentIsComplete()){$("liveHoleScores").replaceChildren();return;}
  if(typeof isShamblePoints==="function"&&isShamblePoints()){$("liveHoleScores").innerHTML=pointsHoleCards();return}
  const activeHoles=Array.from({length:18},(_,i)=>i+1).filter(h=>scores.some(x=>Number.isInteger(Number(x.team_index))&&Number(x.team_index)>=0&&Number(x.team_index)<teams.length&&Number(x.hole)===h&&validTeamScore(x.score)));
  if(!activeHoles.length){$("liveHoleScores").innerHTML='<div class="note">No scores entered yet.</div>';return}
@@ -4478,6 +4489,11 @@ async function shareDigitalScorecard(){
  }catch(e){if(e?.name!=="AbortError"&&msg)msg.textContent="Unable to share scorecard."}
 }
 function renderDigitalScorecard(){
+ if(tournamentIsComplete()){
+   $("digitalScorecardTeam").innerHTML='<option value="">No active teams</option>';
+   $("digitalScorecard").innerHTML='<div class="note">The next event’s scorecards will appear here.</div>';
+   return;
+ }
  if(typeof isShamblePoints==="function"&&isShamblePoints()){renderPointsScorecard();return}
  const sel=$("digitalScorecardTeam"),root=$("digitalScorecard");if(!sel||!root)return;
  const prior=sel.value;
@@ -4520,6 +4536,13 @@ function renderTournamentHealth(){
  const alerts=[];if(unassigned)alerts.push(`${unassigned} golfer${unassigned===1?' is':'s are'} still unassigned.`);if(missingCaptains)alerts.push(`${missingCaptains} team${missingCaptains===1?' is':'s are'} missing a captain.`);next.forEach(x=>alerts.push(`Missing scores — ${x}`));if(!alerts.length)alerts.push('Everything looks ready. No tournament setup or scoring gaps detected.');if($("healthAlerts"))$("healthAlerts").innerHTML=alerts.map(a=>`<div class="health-alert">${esc(a)}</div>`).join('');
 }
 function renderLeaderboard(){
+ if(tournamentIsComplete()){
+   $("leaderboard").innerHTML='<div class="note">No active tournament. Finished scores are in History.</div>';
+   $("leaderboard").dataset.teamCount="0";
+   if($("pointScaleBadge"))$("pointScaleBadge").textContent="—";
+   $("liveHoleScores").replaceChildren();
+   return;
+ }
  if($("pointScaleBadge"))$("pointScaleBadge").textContent=pointScaleText();
  if($("tournamentSubtitle"))$("tournamentSubtitle").textContent=`LIVE TOURNAMENT SCORING • 18 HOLES`;
  const arr=totals().sort((a,b)=>(b.rankPoints??b.pts)-(a.rankPoints??a.pts)||b.thru-a.thru||a.team-b.team);
@@ -4700,7 +4723,7 @@ function renderRsvp(){
 function formatTeeTime(v){if(!v)return "—";const [h,m]=String(v).split(":").map(Number),d=new Date();d.setHours(h,m||0,0,0);return d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}
 function renderGroupAssignments(){
  const root=$("groupAssignments");if(!root)return;
- if(!groupAssignments.length){root.innerHTML='<div class="note">Tee times and groups have not been assigned yet.</div>';return}
+ if(tournamentIsComplete()||!groupAssignments.length){root.innerHTML='<div class="note">Tee times and groups have not been assigned yet.</div>';return}
  root.innerHTML=groupAssignments.map(a=>{const g=draftState?.golfers?.[Number(a.golfer_index)];if(!g)return"";return `<div class="group-row"><div class="group-name-cell"><strong>${esc(g.name)}</strong></div><div>${formatTeeTime(a.tee_time)}</div><div>Hole ${a.starting_hole||"—"}</div><div>${esc(a.group_name||"Group TBD")}</div><div>${esc(a.cart_name||"Cart TBD")}</div></div>`}).join("");
 }
 let directoryEditorRows=[];
@@ -4798,6 +4821,11 @@ function renderUnassignedDirectoryGolfers(){
 
 function renderAdminGroupAssignments(){
  const root=$("adminGroupAssignments");if(!root||!isCommissioner)return;
+ $("saveGroupAssignments").disabled=tournamentIsComplete();
+ if(tournamentIsComplete()){
+   root.innerHTML='<div class="note">Tee times and groups will appear for the next tournament.</div>';
+   return;
+ }
  const map=new Map(groupAssignments.map(x=>[Number(x.golfer_index),x]));
  root.innerHTML=(draftState?.golfers||[]).map((g,i)=>{if(!g?.name)return"";const a=map.get(i)||{};return `<div class="group-row" data-group-row="${i}">
 <div class="group-name-cell"><strong>${esc(g.name)}</strong></div>
@@ -4808,7 +4836,7 @@ function renderAdminGroupAssignments(){
 </div>`}).join("");
 }
 async function saveGroupAssignments(){
- if(!isCommissioner)return;const msg=$("groupAssignmentMsg");msg.textContent="Saving…";
+ if(!isCommissioner||tournamentIsComplete())return;const msg=$("groupAssignmentMsg");msg.textContent="Saving…";
  try{
   for(const row of document.querySelectorAll("[data-group-row]")){
    const i=Number(row.dataset.groupRow),tee=row.querySelector(`[data-group-time="${i}"]`)?.value||null,holeRaw=row.querySelector(`[data-group-hole="${i}"]`)?.value||"",group=row.querySelector(`[data-group-name="${i}"]`)?.value.trim()||"",cart=row.querySelector(`[data-group-cart="${i}"]`)?.value.trim()||"";
@@ -4830,11 +4858,17 @@ function setOfflineQueue(q){localStorage.setItem(OFFLINE_SCORE_KEY,JSON.stringif
 function renderOfflineState(){const b=$("offlineBanner"),q=offlineQueue();if(!b)return;b.classList.toggle("hidden",navigator.onLine&&q.length===0);b.textContent=!navigator.onLine?`Offline • ${q.length} score${q.length===1?"":"s"} waiting`:q.length?`${q.length} score${q.length===1?"":"s"} waiting to sync`:""}
 function queueOfflineScore(payload){const q=offlineQueue();q.push({...payload,queued_at:new Date().toISOString()});setOfflineQueue(q)}
 async function flushOfflineScores(){
+ if(!tournament||tournamentIsComplete())return;
  if(!navigator.onLine||!user)return;let q=offlineQueue();if(!q.length){renderOfflineState();return}
  const keep=[];for(const item of q){try{const {data,error}=await db.functions.invoke("golfer-handicap",{body:item});if(error||data?.error)throw error||new Error(data.error)}catch(e){keep.push(item)}}
  setOfflineQueue(keep);if(!keep.length){await loadScores();renderAll();pushInAppAlert("Offline scores synced","All queued scores reached the server.")}
 }
 function renderTeams(){
+ if(tournamentIsComplete()){
+   $("teamRosterSelect").innerHTML='<option value="">No active teams</option>';
+   $("teamCards").innerHTML='<div class="note">Teams will appear after the next tournament opens.</div>';
+   return;
+ }
  const sel=$("teamRosterSelect");
  if(sel){
   const prior=sel.value||"all";
@@ -5078,6 +5112,17 @@ async function savePairScore(teamIndex,pairIndex,val){
  endScoreSave(true);
 }
 function renderScoring(){
+ const view=$("scoringView");
+ view.classList.toggle("completed-score-entry",tournamentIsComplete());
+ if(tournamentIsComplete()){
+   if(!view.querySelector(".completed-score-message")){
+     const notice=document.createElement("div");
+     notice.className="card completed-score-message";
+     notice.textContent="Score entry opens when the next tournament starts.";
+     view.prepend(notice);
+   }
+   return;
+ }
  if(typeof isShamblePoints==="function"&&isShamblePoints()){renderPointsEntry();return}
  renderHolebar();
  const parView=$("captainParView");
@@ -5692,6 +5737,20 @@ function syncSelfScoreFromSaved(){
  input.dataset.savedScoreContext=key;input.dataset.savedScoreValue=saved;
 }
 function renderSelfScoreContext(){
+ const input=$("selfScoreInput");
+ $("selfScoreHole").disabled=tournamentIsComplete();
+ if(tournamentIsComplete()){
+   input.value="";
+   input.disabled=true;
+   $("selfScoreParSelect").disabled=true;
+   $("saveSelfScore").disabled=true;
+   $("clearSelfScore").disabled=true;
+   $("selfScoreContext").textContent="Score entry opens when the next tournament starts.";
+   $("selfScoreMsg").textContent="";
+   renderSelfGolfScore();
+   return;
+ }
+ input.disabled=false;
  syncSelfScoreFromSaved();renderSelfGolfScore();
  const box=$("selfScoreContext");if(!box||!draftState)return;
  const idx=currentGolferIndex;
@@ -5790,6 +5849,7 @@ async function saveSelfHandicap(){
  finally{btn.disabled=false;btn.textContent="Save My Handicap";}
 }
 async function saveSelfScore(clear=false){
+ if(tournamentIsComplete())return;
  const msg=$("selfScoreMsg"),btn=$("saveSelfScore");if(scoreSaveBusy){msg.textContent="A score is already saving — please wait.";return}
  const idx=currentGolferIndex;
  const h=Number($("selfScoreHole").value);
@@ -6196,7 +6256,7 @@ function renderPlayerProfileCards(){
 
 function renderDraftHistory(){
  const root=$("draftHistory");if(!root)return;
- const picks=Array.isArray(draftState?.picks)?draftState.picks:[];
+ const picks=!tournamentIsComplete()&&Array.isArray(draftState?.picks)?draftState.picks:[];
  if(!picks.length){root.innerHTML='<div class="status">Draft history will appear after picks are made.</div>';return}
  root.innerHTML=picks.map((p,idx)=>{
    const gi=Number(p.golfer),ti=Number(p.team);
@@ -6234,6 +6294,7 @@ function safeFeatureRender(name,fn){
  catch(e){console.warn(`${name} render skipped`,e)}
 }
 function renderAll(){
+ document.body.classList.toggle("completed-tournament",tournamentIsComplete());
  // Directory is read-only here; never refresh it through draft-state saves.
  if(isCommissioner){void refreshGolferDirectory();if(!futureEventInitialLoadDone){futureEventInitialLoadDone=true;void refreshFutureEvents();}}
  if($("tournamentSubtitle"))$("tournamentSubtitle").textContent=`LIVE TOURNAMENT SCORING • 18 HOLES`;
@@ -6522,6 +6583,27 @@ function openHubView(view){
  if(view==="clubhouse"){showView("clubhouse");return}
  if(view==="scoring"){showView("home");return}
 }
+function renderCompletedTournamentHistory(){
+ const root=$("completedTournamentHistory");
+ if(!tournamentIsComplete()){
+   root.innerHTML='<div class="note">This tournament is still in progress.</div>';
+   return;
+ }
+ const standings=totals().sort((a,b)=>(b.rankPoints??b.pts)-(a.rankPoints??a.pts)||a.team-b.team);
+ const golferName=index=>draftState?.golfers?.[index]?.name||"Golfer";
+ function scoreList(rows,playerRows){
+   return rows.map(row=>`<li>Hole ${esc(row.hole)} · ${esc(teams[row.team_index]?.name||"Team")}
+     ${playerRows?" · "+esc(golferName(row.golfer_index)):row.pair_index!=null?" · Pair "+esc(Number(row.pair_index)+1):""}
+     · ${esc(row.score)} strokes</li>`).join("");
+ }
+ root.innerHTML=`<h3>${esc(draftState?.tournamentName||tournament?.name||"EllenG Cup")}</h3>
+   <p>${esc(formatTournamentDate(draftState?.tournamentDate))}</p>
+   <ol>${standings.map(row=>`<li>${esc(teams[row.team]?.name||"Team")} · ${esc(row.pts)} points</li>`).join("")}</ol>
+   <details><summary>Teams and players</summary>${teams.map(team=>`<h4>${esc(team.name)}</h4><ul>${team.roster.map(name=>`<li>${esc(name)}</li>`).join("")}</ul>`).join("")}</details>
+   <details><summary>Individual scores</summary><ul>${scoreList(playerScores,true)}</ul></details>
+   <details><summary>Team scores</summary><ul>${scoreList(scores,false)}</ul></details>
+   <details><summary>Pair scores</summary><ul>${scoreList(pairScores,false)}</ul></details>`;
+}
 function showView(name){
  if(name!=="leaderboard")document.body.classList.remove("my-profile-open");
  if(!user){enterViewer();return}
@@ -6534,6 +6616,7 @@ function showView(name){
  document.querySelectorAll(".mobile-nav-btn").forEach(x=>x.classList.toggle("active",x.dataset.mobileView===navName));
  document.querySelectorAll(".view").forEach(v=>v.classList.add("hidden"));
  target.classList.remove("hidden");
+ if(name==="history")renderCompletedTournamentHistory();
  if(name==="rankings")renderRankingsDirectory();
  if(name==="trash")loadTrashTalk().then(renderTrashTalk).catch(e=>console.warn("Trash Talk refresh skipped",e));
  window.scrollTo({top:0,behavior:"smooth"});
