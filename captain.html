@@ -778,6 +778,10 @@ async function whoami(){const authEpoch=captainAuthEpoch,lookupId=++captainRoleL
  // A restored/cached identity cannot authorize a captain while this tab is
  // hidden or offline, even if browser lifecycle events have not fired.
  if(document.visibilityState==="hidden"||(typeof navigator!=="undefined"&&navigator.onLine===false))return false;
+ if(await draftTournamentIsComplete()){
+  document.getElementById("msg").textContent="No active tournament. Captain picks open with the next event.";
+  return false;
+ }
  const {data:{user}}=await db.auth.getUser();if(authEpoch!==captainAuthEpoch||lookupId!==captainRoleLookupId||!user)return false;const {data,error}=await db.from("elleng_captains").select("team_index").eq("draft_id",cfg.draftId).eq("user_id",user.id).single();if(authEpoch!==captainAuthEpoch||lookupId!==captainRoleLookupId)return false;if(error||!data||data.team_index==null||typeof data.team_index==="boolean"||!Number.isInteger(Number(data.team_index))||Number(data.team_index)<0){document.getElementById("msg").textContent="This account is not assigned to a team. Ask the commissioner to assign your captain account.";return false}
  // A different user may sign in while the role query is pending, before captainUserId is set.
  // Recheck the authoritative auth identity before granting this role to the page.
@@ -1188,7 +1192,7 @@ if(typeof window!=="undefined"&&typeof window.addEventListener==="function"){
       document.getElementById("login").style.display="block";
       document.getElementById("app").style.display="none";
       if(status)status.textContent="READY";
-      if(user)document.getElementById("msg").textContent="This signed-in account is not assigned as a captain for this tournament.";
+      if(user&&!document.getElementById("msg").textContent)document.getElementById("msg").textContent="This signed-in account is not assigned as a captain for this tournament.";
     }
   }catch(e){
     if(bootEpoch!==captainBootstrapEpoch)return;
