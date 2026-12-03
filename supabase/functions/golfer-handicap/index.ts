@@ -32,12 +32,53 @@ Deno.serve(async(req:Request)=>{
   }
 
   if(action==="update_handicap"){
-    const handicapRaw=body?.handicap==null?"":String(body.handicap).trim();let band=String(body?.band||"").toUpperCase();
-    let handicap="";if(handicapRaw!==""){const n=Number(handicapRaw);if(!Number.isFinite(n)||n<0||n>54)return json({error:"Handicap must be between 0 and 54, or leave it blank."},400);handicap=handicapRaw;band=bandFromHandicap(n)}else if(!["A","B","C","D"].includes(band))return json({error:"Choose A, B, C, or D."},400);
-    const draft=await getDraft();const base=await ownGolfer(draft);
-    const {data:patched,error:patchError}=await service.rpc("elleng_patch_golfer_atomic",{p_draft_id:draftId,p_golfer_index:base.golferIndex,p_patch:{band,hcp:handicap}});if(patchError)throw patchError;
-    const savedHcp=patched?.hcp==null?"":String(patched.hcp);const savedBand=String(patched?.band||"").toUpperCase();if(savedHcp!==handicap||savedBand!==band)return json({error:"Handicap did not save correctly. Please try again."},409);
-    return json({ok:true,band:savedBand,handicap:savedHcp,golfer_name:base.golferName,verified:true});
+    if(user.app_metadata?.directory_password_pending===true)return json({error:"Change your temporary password first."},403);
+    const handicap=body?.handicap==null?"":String(body.handicap).trim();
+    const numeric=Number(handicap);
+    if(typeof body?.handicap==="boolean"||(handicap!==""&&(!Number.isFinite(numeric)||numeric<0||numeric>54)))
+      return json({error:"Handicap must be between 0 and 54, or leave it blank."},400);
+    const band=handicap===""?String(body?.band||"").toUpperCase():bandFromHandicap(numeric);
+    if(!["","A","B","C","D"].includes(band))return json({error:"Choose a valid handicap band."},400);
+
+    const {data:directory,error:directoryError}=await service.from("elleng_golfer_directory")
+      .select("id,name").eq("player_user_id",user.id).maybeSingle();
+    if(directoryError)throw directoryError;
+    if(directory){
+      const {data:saved,error}=await service.from("elleng_golfer_directory")
+        .update({band:handicap?band:"",handicap,updated_at:new Date().toISOString()})
+        .eq("id",directory.id).eq("player_user_id",user.id).select("id,name,band,handicap").single();
+      if(error)throw error;
+      return json({ok:true,...saved,golfer_name:saved.name,directory:true});
+    }
+
+    const draft=await getDraft();
+    const base=await ownGolfer(draft);
+    const {data:events,error:eventsError}=await service.from("elleng_tournaments").select("status").eq("draft_id",draftId);
+    if(eventsError)throw eventsError;
+    const closed=(events||[]).some(event=>["complete","completed","archived"].includes(String(event.status||"").toLowerCase()));
+    if(closed){
+      const {data:saved,error}=await service.from("elleng_golfer_directory")
+        .insert({owner_id:draft.owner_id,name:base.golferName,photo_url:String(base.golfer.photo_url||""),player_user_id:user.id,band:handicap?band:"",handicap})
+        .select("id,name,band,handicap").single();
+      if(error?.code==="23505"){
+        // A concurrent save may have created the profile first. Only update a row linked to this user.
+        const {data:existing,error:retryError}=await service.from("elleng_golfer_directory")
+          .update({band:handicap?band:"",handicap,updated_at:new Date().toISOString()})
+          .eq("player_user_id",user.id).select("id,name,band,handicap").maybeSingle();
+        if(retryError)throw retryError;
+        if(existing)return json({ok:true,...existing,golfer_name:existing.name,directory:true});
+        return json({error:"Ask the commissioner to link your existing directory profile."},409);
+      }
+      if(error)throw error;
+      return json({ok:true,...saved,golfer_name:saved.name,directory:true});
+    }
+    const {data:patched,error:patchError}=await service.rpc("elleng_patch_golfer_atomic",{
+      p_draft_id:draftId,p_golfer_index:base.golferIndex,p_patch:{band,hcp:handicap,self_ranked:band!==""}
+    });
+    if(patchError)throw patchError;
+    if(String(patched?.hcp??"")!==handicap||String(patched?.band??"")!==band)
+      return json({error:"Handicap did not save correctly. Please try again."},409);
+    return json({ok:true,band,handicap,golfer_name:base.golferName,verified:true});
   }
 
   if(action==="update_score"){
