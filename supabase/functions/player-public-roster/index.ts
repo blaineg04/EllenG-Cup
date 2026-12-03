@@ -54,7 +54,7 @@ Deno.serve(async (request) => {
     if (!member) return reply(200, { players });
 
     const { data: directory, error: directoryError } = await admin.from('elleng_golfer_directory')
-      .select('name,photo_url,player_user_id,handicap').eq('owner_id', draft.owner_id).order('name').limit(1000);
+      .select('name,photo_url,player_user_id,handicap,band').eq('owner_id', draft.owner_id).order('name').limit(1000);
     if (directoryError) return reply(200, { players, directoryUnavailable: true });
 
     const linkedIds = new Set(legacyAccounts.map(account => account.user_id));
@@ -62,7 +62,8 @@ Deno.serve(async (request) => {
     const rankFor = (entry) => {
       const raw = String(entry.handicap ?? '').trim();
       const value = Number(raw);
-      return raw && Number.isFinite(value) && value >= 0 && value <= 54
+      if (!raw) return ['A','B','C','D'].includes(entry.band) ? entry.band : null;
+      return Number.isFinite(value) && value >= 0 && value <= 54
         ? value <= 9 ? 'A' : value <= 17 ? 'B' : value <= 25 ? 'C' : 'D'
         : null;
     };
