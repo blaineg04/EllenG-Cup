@@ -5015,13 +5015,17 @@ function renderRankingsDirectory(){
  const root=$("rankingsDirectory");if(!root||!draftState)return;
  const q=($("rankingsSearch")?.value||"").trim().toLowerCase();
  const golfers=(Array.isArray(draftState.golfers)?draftState.golfers:[]).map((g,i)=>{const name=String(g?.name||"").trim();const ti=golferTeamIndex(i);return {...(g||{}),index:i,name,band:playerBandLabel(g),teamName:ti==null?"Available / Unassigned":(draftState?.teams?.[ti]?.name||`Team ${ti+1}`)}}).filter(g=>g.name);
- const draftNames=new Set(golfers.map(g=>g.name.toLowerCase()));
+ const draftNames=new Map(golfers.map(g=>[g.name.toLowerCase(),g]));
  for(const player of publicRoster){
-  if(!player.directoryOnly)continue;
   const name=player.displayName.trim();
-  if(!name||draftNames.has(name.toLowerCase()))continue;
+  if(!name)continue;
   const band=["A","B","C","D"].includes(player.rankBand)?player.rankBand:"—";
-  golfers.push({name,band,teamName:"Available / Unassigned"});
+  const existing=draftNames.get(name.toLowerCase());
+  if(existing){
+   if(Object.hasOwn(player,"rankBand"))existing.band=band;
+  }else if(player.directoryOnly){
+   golfers.push({name,band,teamName:"Available / Unassigned"});
+  }
  }
  const matchingGolfers=golfers.filter(g=>!q||g.name.toLowerCase().includes(q)||g.teamName.toLowerCase().includes(q)||g.band.toLowerCase().includes(q));
  if(!matchingGolfers.length){root.innerHTML='<div class="note" style="margin-top:12px">No matching players found.</div>';return}
@@ -5868,6 +5872,7 @@ function renderSelfScoreContext(){
    box.textContent=`${g.name} • ${teamName} • Back 9 Shamble. Your login can update only your own individual score for Hole ${h}. The app calculates the team low score after everyone enters theirs.`;
  }
 }
+let ownHandicapProfile=null;
 let selfHandicapEditing=false;
 let selfHandicapDraftValue="";
 function renderSelfHandicap(){
@@ -5876,10 +5881,12 @@ function renderSelfHandicap(){
  const idx=currentGolferIndex;
  sel.innerHTML='<option value="">Player</option>'+golfers.map((g,i)=>(g?.name||"").trim()?`<option value="${i}">${esc(g.name)}</option>`:"").join("");
  sel.value=idx==null?"":String(idx);
- const g=idx==null?null:golfers[idx];
+ const draftGolfer=idx==null?null:golfers[idx];
+ const ownProfile=ownHandicapProfile?.userId===user?.id?ownHandicapProfile:null;
+ const g=ownProfile?{...draftGolfer,name:ownProfile.name,band:ownProfile.band,hcp:ownProfile.handicap,self_ranked:!!ownProfile.band}:draftGolfer;
  const identity=$("selfPlayerIdentity"), bandSel=$("selfBandSelect"), hcpInput=$("selfHandicapInput"), saveBtn=$("saveSelfHandicap"), scoreBtn=$("saveSelfScore"), clearBtn=$("clearSelfScore");
  if(g){
-   const ti=selfGolferTeamIndex(idx);const teamName=ti==null?"Unassigned":(draftState?.teams?.[ti]?.name||`Team ${ti+1}`);
+   const ti=idx==null?null:selfGolferTeamIndex(idx);const teamName=ti==null?"Unassigned":(draftState?.teams?.[ti]?.name||`Team ${ti+1}`);
    const selfRanked=g?.self_ranked===true;
    const displayHcp=selfRanked&&String(g.hcp??"").trim()!==""?String(g.hcp):"—";
    const displayBand=selfRanked&&["A","B","C","D"].includes(String(g.band||"").toUpperCase())?String(g.band).toUpperCase():"Unranked";
@@ -5920,20 +5927,24 @@ function renderSelfHandicap(){
 }
 async function saveSelfHandicap(){
  const msg=$("selfHandicapMsg"),btn=$("saveSelfHandicap");
+ const sessionUser=user;
  const idx=currentGolferIndex;
  let band=$("selfBandSelect").value;
  const handicap=$("selfHandicapInput").value.trim();
  const exactBand=bandFromHandicapValue(handicap);
- if(idx==null){msg.textContent="Your login is not linked to a golfer profile yet.";return}
+ if(!sessionUser||(idx==null&&ownHandicapProfile?.userId!==sessionUser.id)){msg.textContent="Your login is not linked to a golfer profile yet.";return}
  if(handicap!==""&&!exactBand){msg.textContent="Enter a handicap from 0 to 54, or leave it blank.";return}
  if(exactBand){band=exactBand;$("selfBandSelect").value=exactBand;$("selfBandSelect").disabled=true}
  btn.disabled=true;btn.textContent="Saving…";msg.textContent="";setSyncStatus("saving","Saving…");
  try{
    const {data,error}=await db.functions.invoke("golfer-handicap",{body:{action:"update_handicap",draft_id:DRAFT_ID,band,handicap}});
    if(error)throw error;if(data?.error)throw new Error(data.error);
-   const {data:rankData,error:rankError}=await db.functions.invoke("player-self-rank",{body:{draft_id:DRAFT_ID}});
-   if(rankError)throw rankError;if(rankData?.error)throw new Error(rankData.error);
-   await loadBase();
+   if(user!==sessionUser)return;
+   if(data.directory){
+     ownHandicapProfile={userId:sessionUser.id,id:data.id,name:data.name,band:data.band,handicap:data.handicap};
+     await loadPublicRoster();
+   }else await loadBase();
+   if(user!==sessionUser)return;
    selfHandicapEditing=false;selfHandicapDraftValue="";
    renderAll();
    msg.textContent=data.band?`Saved. ${data.golfer_name}: ${data.band} (${data.band==="A"?"0–9":data.band==="B"?"10–17":data.band==="C"?"18–25":"26+"})${data.handicap!==""?` • Handicap ${data.handicap}`:""}.`:`Saved. ${data.golfer_name} is Unranked.`;
@@ -6609,12 +6620,17 @@ function forceSignedInHome(){
 }
 
 let directoryPasswordPending=false;
+async function loadOwnHandicapProfile(){
+ const sessionUser=user;
+ ownHandicapProfile=null;
+ if(!sessionUser)return;
+ const {data,error}=await db.from("elleng_golfer_directory").select("id,name,band,handicap").eq("player_user_id",sessionUser.id).maybeSingle();
+ if(error){console.warn("Golfer profile unavailable",error);return;}
+ if(user===sessionUser&&data)ownHandicapProfile={...data,userId:sessionUser.id};
+}
 async function showIndependentGolferProfile(){
- if(!user)return false;
- const {data:profile,error}=await db.from("elleng_golfer_directory").select("id,name,band,handicap").eq("player_user_id",user.id).maybeSingle();
- // Older deployments may not have the directory yet. Preserve legacy login.
- if(error){if(["42P01","PGRST205"].includes(error.code))return false;throw error;}
- if(!profile)return false;
+ const profile=ownHandicapProfile;
+ if(!profile||profile.userId!==user?.id)return false;
  $("loginCard").classList.add("hidden");
  $("app").classList.add("hidden");
  $("passwordChangeCard").classList.add("hidden");
@@ -6664,7 +6680,7 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
   DRAFT_ID=LEGACY_DRAFT_ID;
   archivedLegacyHistoryRef=null;
   const scopeRequest=requestedHistoryId?null:currentTournamentScope().then(scope=>({scope}),error=>({error}));
-  await loadBase();
+  await Promise.all([loadBase(),loadOwnHandicapProfile()]);
   if(user!==signedInUser)return;
   if(tournamentIsComplete()){
     archivedLegacyHistoryRef={
