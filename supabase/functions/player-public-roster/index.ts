@@ -25,10 +25,10 @@ Deno.serve(async (request) => {
     // view it before being added to the tournament's active draft or captain
     // table. Do not use draft participation as a directory permission check.
     const { data: draft, error: draftError } = await admin.from('elleng_drafts')
-      .select('state').eq('id', draftId).single();
+      .select('state,owner_id').eq('id', draftId).single();
     if (draftError || !draft) throw new Error('Roster unavailable');
     const { data: accounts, error: accountsError } = await admin.from('elleng_player_accounts')
-      .select('golfer_index,username,display_name,photo_url').eq('draft_id', draftId).limit(1000);
+      .select('golfer_index,user_id,username,display_name,photo_url').eq('draft_id', draftId).limit(1000);
     if (accountsError) throw new Error('Roster unavailable');
     const golfers = Array.isArray(draft.state?.golfers) ? draft.state.golfers : [];
     const players = (accounts || []).map((account) => {
@@ -37,7 +37,32 @@ Deno.serve(async (request) => {
       const displayName = String(golfer?.name || account.display_name || account.username || '').trim();
       return { displayName, photoUrl: String(golfer?.photo_url || account.photo_url || ''), participating: !!golfer?.name && golfer.participating !== false, golferIndex: golfer?.name ? index : null, accountIndex: Number.isInteger(index) ? index : null };
     }).filter((p) => p.displayName).sort((a, b) => a.displayName.localeCompare(b.displayName));
-    return reply(200, { players });
+    const userId = auth.user.id;
+    const legacyAccounts = accounts || [];
+    let member = userId === draft.owner_id || legacyAccounts.some(account => account.user_id === userId);
+    if (!member) {
+      const [captain, directoryAccount] = await Promise.all([
+        admin.from('elleng_captains').select('user_id').eq('draft_id', draftId).eq('user_id', userId).maybeSingle(),
+        admin.from('elleng_golfer_directory').select('id').eq('owner_id', draft.owner_id).eq('player_user_id', userId).maybeSingle(),
+      ]);
+      member = !!((!captain.error && captain.data) || (!directoryAccount.error && directoryAccount.data));
+    }
+    if (!member) return reply(200, { players });
+
+    const { data: directory, error: directoryError } = await admin.from('elleng_golfer_directory')
+      .select('name,photo_url,player_user_id').eq('owner_id', draft.owner_id).order('name').limit(1000);
+    if (directoryError) return reply(200, { players, directoryUnavailable: true });
+
+    const linkedIds = new Set(legacyAccounts.map(account => account.user_id));
+    const legacyNames = new Set(golfers.map(golfer => String(golfer?.name || '').trim().toLowerCase()));
+    const unassigned = (directory || []).filter(entry => entry.player_user_id
+      ? !linkedIds.has(entry.player_user_id)
+      : !legacyNames.has(entry.name.trim().toLowerCase()))
+      .map(entry => ({
+        displayName: entry.name.trim(), photoUrl: entry.photo_url || '', participating: false,
+        golferIndex: null, accountIndex: null, directoryOnly: true,
+      })).filter(entry => entry.displayName);
+    return reply(200, { players: [...players, ...unassigned] });
   } catch {
     return reply(500, { error: 'Roster unavailable' });
   }
