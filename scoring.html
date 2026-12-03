@@ -3677,6 +3677,7 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
 <div class="card admin-card" id="adminGroups">
   <div class="row between"><div><div class="premium-label">TEE SHEET</div><h2 style="margin:3px 0 0">Groups & Starting Assignments</h2><div class="status">Assign tee times, starting holes, groups and carts.</div></div><span class="badge">COMMISSIONER</span></div>
   <div id="adminGroupAssignments" class="admin-group-list"></div>
+  <div id="directoryGroupAssignments" class="admin-group-list"></div>
   <div class="row" style="margin-top:12px"><button id="saveGroupAssignments" class="primary" type="button">Save Tee Sheet</button><span id="groupAssignmentMsg" class="status"></span></div>
 </div>
 
@@ -4702,8 +4703,19 @@ function renderGroupAssignments(){
  if(!groupAssignments.length){root.innerHTML='<div class="note">Tee times and groups have not been assigned yet.</div>';return}
  root.innerHTML=groupAssignments.map(a=>{const g=draftState?.golfers?.[Number(a.golfer_index)];if(!g)return"";return `<div class="group-row"><div class="group-name-cell"><strong>${esc(g.name)}</strong></div><div>${formatTeeTime(a.tee_time)}</div><div>Hole ${a.starting_hole||"—"}</div><div>${esc(a.group_name||"Group TBD")}</div><div>${esc(a.cart_name||"Cart TBD")}</div></div>`}).join("");
 }
+function renderUnassignedDirectoryGolfers(){
+ const root=$("directoryGroupAssignments");
+ if(!root||!isCommissioner)return;
+ const golfers=publicRoster.filter(player=>player.directoryOnly);
+ root.innerHTML=golfers.length?`<h3>Unassigned golfers</h3><p class="status">Enroll these golfers in a future event to start assigning groups.</p>${golfers.map(player=>`<div class="group-row"><strong>${esc(player.displayName)}</strong><span>Available / Unassigned</span></div>`).join("")}<button id="directoryEnrollmentShortcut" type="button" class="secondary">Future Event Enrollment</button>`:"";
+ $("directoryEnrollmentShortcut")?.addEventListener("click",()=>{
+   $("futureEventSelect")?.scrollIntoView({block:"center",behavior:"smooth"});
+   $("futureEventSelect")?.focus({preventScroll:true});
+ });
+}
 function renderAdminGroupAssignments(){
  const root=$("adminGroupAssignments");if(!root||!isCommissioner)return;
+ renderUnassignedDirectoryGolfers();
  const map=new Map(groupAssignments.map(x=>[Number(x.golfer_index),x]));
  root.innerHTML=(draftState?.golfers||[]).map((g,i)=>{if(!g?.name)return"";const a=map.get(i)||{};return `<div class="group-row" data-group-row="${i}">
 <div class="group-name-cell"><strong>${esc(g.name)}</strong></div>
@@ -4806,7 +4818,7 @@ function renderPlayersDirectory(){
  const rosterWarning=publicRosterUnavailable?'<div class="note" role="status">Registered account directory is temporarily unavailable. Tournament golfers are still shown below.</div>':"";
  const golfers=(Array.isArray(draftState.golfers)?draftState.golfers:[]).map((g,i)=>({...(g||{}),index:i,name:(g?.name||"").trim()})).filter(g=>g.name);
  // Keep all named golfers visible, including those excluded from this tournament.
- const inactiveAccounts=publicRoster.filter(a=>!a.participating&&!golfers.some(g=>g.index===(Number.isInteger(a.golferIndex)?a.golferIndex:a.accountIndex)));
+ const inactiveAccounts=publicRoster.filter(a=>a.directoryOnly||(!a.participating&&!golfers.some(g=>g.index===(Number.isInteger(a.golferIndex)?a.golferIndex:a.accountIndex))));
  const playing=$("playerDirectoryPlaying");
  if(playing)playing.textContent=`Playing in this tournament: ${golfers.filter(g=>g.participating!==false).length}`;
  const total=$("playerDirectoryTotal");
@@ -4816,7 +4828,7 @@ function renderPlayersDirectory(){
  const rowHtml=g=>{const band=playerBandLabel(g);const bandChip=band==="—"?"":`<span class="player-roster-band" title="Handicap band ${esc(band)}">${esc(band)}</span>`;return `<div class="player-row-public player-roster-only" data-player-profile="${g.index}" role="button" tabindex="0" aria-label="View ${esc(g.name)} profile">${publicPlayerAvatar(g)}<div class="player-name-public">${esc(g.name)}<div class="player-team-inline">${esc(g.teamName)}</div></div>${bandChip}<div class="player-open-arrow">›</div></div>`};
  if(!rows.length&&!inactiveAccounts.some(a=>!q||String(a.displayName).toLowerCase().includes(q))){root.innerHTML=rosterWarning+'<div class="note">No matching players found.</div>';return}
  const sorted=rows.sort((a,b)=>{const ap=a.name.trim().split(/\s+/),bp=b.name.trim().split(/\s+/);return ap.at(-1).localeCompare(bp.at(-1),undefined,{sensitivity:"base"})||ap.slice(0,-1).join(" ").localeCompare(bp.slice(0,-1).join(" "),undefined,{sensitivity:"base"})||a.index-b.index;});
- root.innerHTML=rosterWarning+`<div class="player-directory-flat">${[...sorted.map(g=>({name:g.name,html:rowHtml(g)})),...inactiveAccounts.filter(a=>!q||String(a.displayName).toLowerCase().includes(q)).map(a=>({name:String(a.displayName),html:`<div class="player-row-public player-roster-only">${publicPlayerAvatar({name:a.displayName,photo_url:a.photoUrl})}<div class="player-name-public">${esc(a.displayName)}<div class="player-team-inline">Not in this tournament</div></div></div>`}))].sort((a,b)=>{const ap=a.name.trim().split(/\s+/),bp=b.name.trim().split(/\s+/);return ap.at(-1).localeCompare(bp.at(-1),undefined,{sensitivity:"base"})||ap.slice(0,-1).join(" ").localeCompare(bp.slice(0,-1).join(" "),undefined,{sensitivity:"base"});}).map(r=>r.html).join("")}</div>`;
+ root.innerHTML=rosterWarning+`<div class="player-directory-flat">${[...sorted.map(g=>({name:g.name,html:rowHtml(g)})),...inactiveAccounts.filter(a=>!q||String(a.displayName).toLowerCase().includes(q)).map(a=>({name:String(a.displayName),html:`<div class="player-row-public player-roster-only">${publicPlayerAvatar({name:a.displayName,photo_url:a.photoUrl})}<div class="player-name-public">${esc(a.displayName)}<div class="player-team-inline">${a.directoryOnly?"Available / Unassigned":"Not in this tournament"}</div></div></div>`}))].sort((a,b)=>{const ap=a.name.trim().split(/\s+/),bp=b.name.trim().split(/\s+/);return ap.at(-1).localeCompare(bp.at(-1),undefined,{sensitivity:"base"})||ap.slice(0,-1).join(" ").localeCompare(bp.slice(0,-1).join(" "),undefined,{sensitivity:"base"});}).map(r=>r.html).join("")}</div>`;
 }
 
 function renderRankingsDirectory(){
@@ -5062,7 +5074,7 @@ async function loadPublicRoster(){
   if(error||data?.error)throw error||new Error(data.error);
   if(!Array.isArray(data?.players))throw new Error("Invalid public roster response");
   publicRoster=data.players.filter(p=>typeof p.displayName==="string"&&p.displayName.trim());
-  publicRosterUnavailable=false;
+  publicRosterUnavailable=data.directoryUnavailable===true;
  }catch(e){publicRoster=[];publicRosterUnavailable=true;console.warn("Public roster unavailable",e)}
 }
 async function loadBase(){
@@ -7024,6 +7036,7 @@ $("addGolferBtn").addEventListener("click",async()=>{
      $("newGolferName").value="";$("newGolferHcp").value="";$("newGolferBand").value="";$("newGolferPhoto").value="";
      const directory=$("directoryGolferList");
      if(directory)await refreshGolferDirectory(true);
+     await loadPublicRoster();renderPlayersDirectory();renderUnassignedDirectoryGolfers();
    }catch(e){
      const duplicate=String(e?.code||"")==="23505" || /duplicate key|unique constraint/i.test(String(e?.message||""));
      msg.textContent=duplicate?"This golfer is already registered in the directory. No duplicate was created.":"Directory registration unavailable: "+(e?.message||"Unable to register")+". No tournament changes were made.";
