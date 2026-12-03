@@ -51,3 +51,20 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/future_event_enrollment_isolation.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/future_golfer_rpc_authorization.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/tournament_completion_isolation.sql
+  mobile-lifecycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install test browser and client
+        run: |
+          npm install --prefix /tmp/elleng-lifecycle playwright@1.57.0 @supabase/supabase-js@2.57.4
+          /tmp/elleng-lifecycle/node_modules/.bin/playwright install --with-deps chromium
+      - name: Exercise mobile tournament lifecycle with synthetic data
+        run: |
+          cp tests/acceptance/tournament-lifecycle-browser.cjs /tmp/elleng-lifecycle/
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/elleng-lifecycle-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry 5 --retry-connrefused --silent --fail http://127.0.0.1:8765/scoring.html >/dev/null
+          node /tmp/elleng-lifecycle/tournament-lifecycle-browser.cjs
