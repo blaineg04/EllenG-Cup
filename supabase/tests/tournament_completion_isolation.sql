@@ -84,11 +84,11 @@ begin
 end
 $$;
 select set_config('request.jwt.claim.sub','99999999-9999-4999-8999-999999999999',true);
-do $
+do $$
 begin
   if exists(select 1 from public.elleng_completed_tournaments()) then
     raise exception 'Unrelated authenticated accounts can see completed events';
   end if;
 end
-$;
+$$;
 rollback;
