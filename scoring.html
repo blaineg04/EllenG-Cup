@@ -6317,6 +6317,12 @@ function openGolferEventFeature(view){
    ?"Captain tools become available to assigned captains when a tournament opens."
    :"The commissioner will open this area by creating the next tournament.";
  root.append(card);
+ if(view==="leaderboard"){
+   const button=document.createElement("button");
+   button.type="button";button.className="secondary";button.textContent="My Profile & Handicap";
+   button.addEventListener("click",()=>openGolferClubFeature("profile"));
+   root.append(button);
+ }
  if(view==="extras"){
    for(const [label,feature] of [["My Profile & Handicap","profile"],["Golfer Directory","players"],
      ["Course","course"],["Tournament Rules","rules"],["Clubhouse","clubhouse"]]){
@@ -6532,8 +6538,11 @@ async function signOutFromHub(){
 function openHubView(view){
  if(!user){enterViewer();return;}
  if(view==="clubhouse"){void openGolferClubFeature("clubhouse");return;}
- const destination={draft:"teams",captain:"scoring",scoring:"leaderboard"}[view];
- if(destination)openGolferEventFeature(destination);
+ if(view==="draft"||view==="captain"){
+   location.assign(view==="draft"?"./draft.html?current=1":"./captain.html?current=1");
+   return;
+ }
+ if(view==="scoring")openGolferEventFeature("leaderboard");
 }
 
 function showView(name){
