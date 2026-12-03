@@ -5248,10 +5248,19 @@ async function loadPublicRoster(){
 }
 async function loadBase(){
  const tournamentSource="elleng_tournaments";
- const [{data:t,error:te},{data:d,error:de}]=await Promise.all([
-  db.from(tournamentSource).select("*").eq("id",TOURNAMENT_ID).single(),
-  db.from("elleng_drafts").select("owner_id,state,updated_at,tournament_name,tournament_date").eq("id",DRAFT_ID).single()
+ const sessionUser=user;
+ const draftId=DRAFT_ID;
+ const tournamentId=TOURNAMENT_ID;
+ const draftRequest=db.from("elleng_drafts").select("owner_id,state,updated_at,tournament_name,tournament_date").eq("id",draftId).single().then(result=>result);
+ const [{data:t,error:te},{data:d,error:de},captainsResult,profileResult,accountResult]=await Promise.all([
+  db.from(tournamentSource).select("*").eq("id",tournamentId).single(),
+  draftRequest,
+  sessionUser?db.from("elleng_captains").select("team_index,user_id").eq("draft_id",draftId):null,
+  sessionUser?db.functions.invoke("player-profile",{body:{draft_id:draftId}}):null,
+  draftRequest.then(({data})=>sessionUser&&data?.owner_id===sessionUser.id
+    ?db.functions.invoke("player-admin",{body:{action:"list",draft_id:draftId}}):null)
  ]);
+ if(user!==sessionUser||DRAFT_ID!==draftId||TOURNAMENT_ID!==tournamentId)return;
  if(te)throw te;if(de)throw de;tournament=t; draftState=structuredClone(d.state||{});
  draftState.tournamentDate=draftState?.tournamentDate||d.tournament_date||null;
  draftState.tournamentName=draftState?.tournamentName||d.tournament_name||tournament?.name||"EllenG Cup";
@@ -5271,30 +5280,36 @@ async function loadBase(){
  });
  isCommissioner=!!user&&d.owner_id===user.id; captainTeam=null;
  if(user){
-  const {data:c,error:ce}=await db.from("elleng_captains").select("team_index,user_id").eq("draft_id",DRAFT_ID);
+  const {data:c,error:ce}=captainsResult;
   if(ce)throw ce;
   const mine=(c||[]).find(x=>x.user_id===user.id); captainTeam=mine?Number(mine.team_index):null;
-  const {data:profile,error:profileError}=await db.functions.invoke("player-profile",{body:{draft_id:DRAFT_ID}});
+  const {data:profile,error:profileError}=profileResult;
   if(profileError)throw profileError;if(profile?.error)throw new Error(profile.error);
   currentGolferIndex=profile?.linked?Number(profile.golfer_index):null;currentUsername=profile?.linked?String(profile.username||""):"";mustChangePassword=!!profile?.must_change_password;
   if(isCommissioner){
-    const {data:listData,error:listError}=await db.functions.invoke("player-admin",{body:{action:"list",draft_id:DRAFT_ID}});
+    const {data:listData,error:listError}=accountResult;
     if(listError)throw listError;if(listData?.error)throw new Error(listData.error);playerAccounts=listData?.accounts||[];
-    await ensureAutomaticPlayerAccounts();
+    const linkedIndices=new Set(playerAccounts.filter(account=>account.user_id).map(account=>Number(account.golfer_index)));
+    if(golfers.some((golfer,index)=>String(golfer?.name||"").trim()&&!linkedIndices.has(index)))
+      await ensureAutomaticPlayerAccounts();
   }else playerAccounts=[];
  }else {currentGolferIndex=null;currentUsername="";mustChangePassword=false;playerAccounts=[];}
 }
 async function loadScores(){
- const {data,error}=await db.from("elleng_team_scores").select("*").eq("tournament_id",TOURNAMENT_ID);
- if(error)throw error;
+ const tournamentId=TOURNAMENT_ID;
+ const sessionUser=user;
+ const teamRequest=db.from("elleng_team_scores").select("*").eq("tournament_id",tournamentId).then(result=>result);
  let nextPlayerScores=[],nextPairScores=[];
  if(user){
   const [{data:ps,error:pe},{data:pairs,error:pairError}]=await Promise.all([
     (typeof isShamblePoints==="function"&&isShamblePoints()?globalThis.EllenGShamblePoints.fetchScores(db,TOURNAMENT_ID).then(data=>({data,error:null})):db.from("elleng_player_hole_scores").select("*").eq("tournament_id",TOURNAMENT_ID)),
     db.from("elleng_pair_hole_scores").select("*").eq("tournament_id",TOURNAMENT_ID)
   ]);
-  if(pe)throw pe;if(pairError)throw pairError;nextPlayerScores=ps||[];nextPairScores=pairs||[];
+  if(pe||pairError){await teamRequest;throw pe||pairError}nextPlayerScores=ps||[];nextPairScores=pairs||[];
  }
+ const {data,error}=await teamRequest;
+ if(error)throw error;
+ if(user!==sessionUser||TOURNAMENT_ID!==tournamentId)return;
  scores=data||[];playerScores=nextPlayerScores;pairScores=nextPairScores;
 }
 function teamOptions(selected=""){return '<option value="">Available / Unassigned</option>'+teams.map((t,i)=>`<option value="${i}" ${String(selected)===String(i)?"selected":""}>${esc(t.name)}</option>`).join("")}
@@ -6549,8 +6564,7 @@ async function currentTournamentScope(){
    throw new Error("Invalid current tournament ID.");
  return scope;
 }
-async function selectCurrentTournament(){
- const scope=await currentTournamentScope();
+async function selectCurrentTournament(scope){
  if(!scope)return false;
  TOURNAMENT_ID=scope;
  DRAFT_ID=scope;
@@ -6567,6 +6581,7 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
   TOURNAMENT_ID=LEGACY_TOURNAMENT_ID;
   DRAFT_ID=LEGACY_DRAFT_ID;
   archivedLegacyHistoryRef=null;
+  const scopeRequest=requestedHistoryId?null:currentTournamentScope().then(scope=>({scope}),error=>({error}));
   await loadBase();
   if(user!==signedInUser)return;
   if(tournamentIsComplete()){
@@ -6585,7 +6600,10 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
       await openReadOnlyHistory(requestedHistoryId);
       return;
     }
-    await selectCurrentTournament();
+    const {scope,error}=await scopeRequest;
+    if(user!==signedInUser)return;
+    if(error)throw error;
+    await selectCurrentTournament(scope);
   }
   if(user!==signedInUser)return;
   await Promise.all([
