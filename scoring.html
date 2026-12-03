@@ -3096,7 +3096,7 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
 </head>
 <body class="login-mode">
 <script>try{if(window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true){document.documentElement.classList.add("installed-app")}}catch(e){}</script>
-<div id="appHub" class="app-hub hidden">
+<div id="appHub" class="app-hub" aria-busy="true">
   <div class="app-hub-card tour-hub-card">
     <div class="tour-glow" aria-hidden="true"></div>
 
@@ -3111,10 +3111,11 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
     <div class="tour-divider"><span></span><b>⚑</b><span></span></div>
 
     <h1>Welcome to the EllenG Cup</h1>
-    <p class="app-hub-sub">You’re signed in. Choose where you want to go.</p>
-    <div id="hubSignedInAs" class="hub-signed-in"></div>
+    <p class="app-hub-sub">Choose where you want to go.</p>
+    <div id="hubSignedInAs" class="hub-signed-in" role="status">Checking your sign-in…</div>
+    <div id="appStartup" class="hidden"><p class="app-hub-sub">The app is taking longer than expected to connect.</p><a href="/scoring?recover=1" class="secondary">Retry opening the app</a></div>
 
-    <div class="app-hub-grid">
+    <div id="hubNavigation" class="app-hub-grid" inert>
       <button type="button" class="app-hub-btn tour-card" id="hubDraft">
         <span class="tour-icon">▤</span>
         <span class="tour-copy"><small class="tour-kicker">DRAFT</small><strong>Draft</strong><em>Watch the draft and team selections</em></span>
@@ -3141,10 +3142,11 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
     </div>
 
     <div class="hub-signout-wrap">
-      <button type="button" id="hubSignOutBtn" class="hub-signout-btn">↪&nbsp; Sign Out</button>
+      <button type="button" id="hubSignOutBtn" class="hub-signout-btn" disabled>↪&nbsp; Sign Out</button>
     </div>
   </div>
 </div>
+<script>setTimeout(()=>{const hub=document.getElementById("appHub");if(hub.getAttribute("aria-busy")==="true"&&!hub.classList.contains("hidden"))document.getElementById("appStartup").classList.remove("hidden");},8000);</script>
 
 <header class="top"><div class="brand">
 <img src="gator.png" alt="EllenG Cup gator logo">
@@ -3157,8 +3159,6 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
 <div id="updateBanner" class="update-banner hidden" role="status" aria-live="polite"><div class="update-inner"><div><strong>Update available</strong><div class="status" id="updateText">A newer EllenG Cup app version is available.</div></div><button id="refreshAppBtn" type="button">Refresh App</button></div></div>
 
 <main class="wrap">
-<section id="appStartup" class="card" aria-label="Opening EllenG Cup"><h2>EllenG Cup</h2><p id="appStartupStatus" role="status">Opening the app…</p><a href="/scoring?recover=1" class="secondary">Open Main Menu</a></section>
-<script>setTimeout(()=>{const status=document.getElementById("appStartupStatus");if(status)status.textContent="If the app has not opened, tap Open Main Menu to retry.";},8000);</script>
 <section id="loginCard" class="card login hidden">
 <h2 style="margin-top:0">Sign In to EllenG Cup</h2>
 <p class="note">Sign in once to access the EllenG Cup. Your session stays active as you move between Draft, Captain Access, Live Scoring, and the Clubhouse.</p>
@@ -6572,6 +6572,7 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
   setSyncStatus("saved","Synced");
   $("loginCard").classList.add("hidden");
   if(mustChangePassword&&!isCommissioner){
+    $("appHub").classList.add("hidden");
     $("app").classList.add("hidden");
     $("passwordChangeCard").classList.remove("hidden");
     $("appStartup").classList.add("hidden");
@@ -6601,7 +6602,13 @@ if($("simpleHubBackBtn"))$("simpleHubBackBtn").addEventListener("click",()=>open
 function openAppHub(){
  if(!user){enterViewer();return}
  if($("hubSignedInAs"))$("hubSignedInAs").textContent=`Signed in as ${visibleLogin()}`;
- const h=$("appHub");if(h)h.classList.remove("hidden");setGlobalMenuVisible(false);
+ const hub=$("appHub");
+ hub.setAttribute("aria-busy","false");
+ $("hubNavigation").removeAttribute("inert");
+ $("hubSignOutBtn").disabled=false;
+ $("appStartup").classList.add("hidden");
+ hub.classList.remove("hidden");
+ setGlobalMenuVisible(false);
 }
 
 async function signOutFromHub(){
