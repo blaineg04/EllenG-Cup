@@ -6308,8 +6308,24 @@ function openGolferEventFeature(view){
    location.assign("./scoring.html?current=1&view="+encodeURIComponent(view));
    return;
  }
- const status=$("appHub").classList.contains("hidden")?$("golferEventNotice"):$("hubTournamentStatus");
- status.textContent="No active tournament. This opens when the commissioner creates one.";
+ const titles={leaderboard:"Live Scoring",teams:"Draft",scoring:"Captain Access",
+   rankings:"Player Rankings",progress:"Hole Progress",trash:"Trash Talk",extras:"Tournament Extras"};
+ prepareTournamentLanding(titles[view],"No active tournament");
+ const root=$("tournamentLandingContent");
+ const card=document.createElement("p");
+ card.textContent=view==="scoring"
+   ?"Captain tools become available to assigned captains when a tournament opens."
+   :"The commissioner will open this area by creating the next tournament.";
+ root.append(card);
+ if(view==="extras"){
+   for(const [label,feature] of [["My Profile & Handicap","profile"],["Golfer Directory","players"],
+     ["Course","course"],["Tournament Rules","rules"],["Clubhouse","clubhouse"]]){
+     const button=document.createElement("button");
+     button.type="button";button.className="secondary";button.textContent=label;
+     button.addEventListener("click",()=>openGolferClubFeature(feature));
+     root.append(button);
+   }
+ }
 }
 
 async function openGolferClubFeature(view){
@@ -6440,7 +6456,9 @@ async function enterCurrentScoring(){
  setMobileNavVisible(true);
  renderAll();
  const requestedView=new URLSearchParams(location.search).get("view");
- if(golferEventViews.has(requestedView))showView(requestedView);
+ if(requestedView==="scoring"&&!isCommissioner&&captainTeam==null){
+   prepareTournamentLanding("Captain Access","Captain access is available to assigned captains.");
+ }else if(golferEventViews.has(requestedView))showView(requestedView);
  else forceSignedInHome();
  subscribeLive();
 }
@@ -6528,7 +6546,7 @@ function showView(name){
      name="leaderboard";
      document.body.classList.add("my-profile-open");
    }else if(!golferClubViews.has(name)){
-     void openTournamentLanding().then(()=>openGolferEventFeature(name));
+     openGolferEventFeature(name);
      return;
    }
  }
