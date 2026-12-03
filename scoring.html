@@ -3157,6 +3157,8 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
 <div id="updateBanner" class="update-banner hidden" role="status" aria-live="polite"><div class="update-inner"><div><strong>Update available</strong><div class="status" id="updateText">A newer EllenG Cup app version is available.</div></div><button id="refreshAppBtn" type="button">Refresh App</button></div></div>
 
 <main class="wrap">
+<section id="appStartup" class="card" aria-label="Opening EllenG Cup"><h2>EllenG Cup</h2><p id="appStartupStatus" role="status">Opening the app…</p><a href="/scoring?recover=1" class="secondary">Open Main Menu</a></section>
+<script>setTimeout(()=>{const status=document.getElementById("appStartupStatus");if(status)status.textContent="If the app has not opened, tap Open Main Menu to retry.";},8000);</script>
 <section id="loginCard" class="card login hidden">
 <h2 style="margin-top:0">Sign In to EllenG Cup</h2>
 <p class="note">Sign in once to access the EllenG Cup. Your session stays active as you move between Draft, Captain Access, Live Scoring, and the Clubhouse.</p>
@@ -3186,7 +3188,7 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
 </section>
 
 <section id="historyResultPage" class="card hidden">
- <a class="secondary" href="./scoring.html">← Main Menu</a>
+ <a class="secondary" href="/scoring">← Main Menu</a>
  <h2>Tournament History</h2>
  <div id="historyResultContent" aria-live="polite">Loading results…</div>
 </section>
@@ -6468,6 +6470,7 @@ function clearInternalMenuFlag(){
   sessionStorage.removeItem("elleng_internal_menu");
 }
 async function enterViewer(){
+ $("appStartup").classList.add("hidden");
  $("historyResultPage").classList.add("hidden");
 document.body.classList.add("login-mode");setGlobalMenuVisible(false);setMobileNavVisible(false);
  const hub=$("appHub");if(hub)hub.classList.add("hidden");
@@ -6495,6 +6498,7 @@ async function showIndependentGolferProfile(){
  $("app").classList.add("hidden");
  $("passwordChangeCard").classList.add("hidden");
  $("appHub")?.classList.add("hidden");
+ $("appStartup").classList.add("hidden");
  setMobileNavVisible(false);setGlobalMenuVisible(false);
  directoryPasswordPending=user.app_metadata?.directory_password_pending===true;
  if(directoryPasswordPending){
@@ -6570,6 +6574,7 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
   if(mustChangePassword&&!isCommissioner){
     $("app").classList.add("hidden");
     $("passwordChangeCard").classList.remove("hidden");
+    $("appStartup").classList.add("hidden");
     $("changeAccountPasswordMsg").textContent=`Signed in as ${visibleLogin()}. Choose your new password to continue.`;
   }else{
     $("passwordChangeCard").classList.add("hidden");
@@ -6582,6 +6587,7 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
     setSyncStatus("saved","Synced");
     if($("hubSignedInAs"))$("hubSignedInAs").textContent=`Signed in as ${visibleLogin()}`;
     openAppHub();
+    $("appStartup").classList.add("hidden");
   }
  }catch(e){
   console.error("Tournament load failed:",e);
@@ -6679,6 +6685,7 @@ async function openReadOnlyHistory(id){
  setMobileNavVisible(false);
  setGlobalMenuVisible(false);
  route.classList.remove("hidden");
+ $("appStartup").classList.add("hidden");
  try{
    const event=(await completedTournamentRefs()).find(row=>row.tournament_id===id);
    if(!event){root.textContent="Completed tournament unavailable.";return;}
@@ -6842,7 +6849,7 @@ document.querySelectorAll(".global-main-menu-btn").forEach(a=>a.addEventListener
 
 window.addEventListener("online",()=>{renderOfflineState();flushOfflineScores()});
 window.addEventListener("offline",renderOfflineState);
-if("serviceWorker" in navigator){window.addEventListener("load",async()=>{try{const reg=await navigator.serviceWorker.register("./service-worker.js?v=2.7.43",{scope:"./",updateViaCache:"none"});await reg.update().catch(()=>{});if(reg.waiting){reg.waiting.postMessage({type:"SKIP_WAITING"})}}catch(e){console.warn("Service worker registration skipped",e)}})}
+if("serviceWorker" in navigator){window.addEventListener("load",async()=>{try{const reg=await navigator.serviceWorker.register("./service-worker.js?v=2.7.92",{scope:"./",updateViaCache:"none"});await reg.update().catch(()=>{});if(reg.waiting){reg.waiting.postMessage({type:"SKIP_WAITING"})}}catch(e){console.warn("Service worker registration skipped",e)}})}
 
 
 $("selfGolferSelect").addEventListener("change",renderSelfHandicap);
