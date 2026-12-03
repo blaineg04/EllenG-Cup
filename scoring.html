@@ -3677,7 +3677,6 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
 <div class="card admin-card" id="adminGroups">
   <div class="row between"><div><div class="premium-label">TEE SHEET</div><h2 style="margin:3px 0 0">Groups & Starting Assignments</h2><div class="status">Assign tee times, starting holes, groups and carts.</div></div><span class="badge">COMMISSIONER</span></div>
   <div id="adminGroupAssignments" class="admin-group-list"></div>
-  <div id="directoryGroupAssignments" class="admin-group-list"></div>
   <div class="row" style="margin-top:12px"><button id="saveGroupAssignments" class="primary" type="button">Save Tee Sheet</button><span id="groupAssignmentMsg" class="status"></span></div>
 </div>
 
@@ -3783,6 +3782,7 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
     <div class="row between"><strong style="font-size:16px">Player Band Guide</strong><span class="badge" style="background:#fff3c8;color:#6c5200">HANDICAP RANGES</span></div>
     <div class="band-guide" style="margin-bottom:0"><div class="band-guide-item"><strong>A</strong><span>0–9 HCP</span></div><div class="band-guide-item"><strong>B</strong><span>10–17 HCP</span></div><div class="band-guide-item"><strong>C</strong><span>18–25 HCP</span></div><div class="band-guide-item"><strong>D</strong><span>26+ HCP</span></div></div>
   </div>
+  <div id="directoryGroupAssignments" class="admin-group-list"></div>
   <div class="section-toolbar"><button id="savePlayers" class="primary save-wide">Save Player Changes</button></div>
   <div class="player-admin-row" style="font-size:12px;font-weight:800;color:var(--muted);margin-top:10px"><div>PLAYER</div><div>BAND</div><div>HCP</div><div class="player-team">TEAM</div><div></div></div>
   <div id="playerEditor"></div>
@@ -4715,7 +4715,6 @@ function renderUnassignedDirectoryGolfers(){
 }
 function renderAdminGroupAssignments(){
  const root=$("adminGroupAssignments");if(!root||!isCommissioner)return;
- renderUnassignedDirectoryGolfers();
  const map=new Map(groupAssignments.map(x=>[Number(x.golfer_index),x]));
  root.innerHTML=(draftState?.golfers||[]).map((g,i)=>{if(!g?.name)return"";const a=map.get(i)||{};return `<div class="group-row" data-group-row="${i}">
 <div class="group-name-cell"><strong>${esc(g.name)}</strong></div>
@@ -5441,6 +5440,7 @@ async function resetInactivePassword(i){
 }
 function renderPlayerEditor(){
  ensureDraftShape();
+ renderUnassignedDirectoryGolfers();
  $("playerEditor").innerHTML=draftState.golfers.map((g,i)=>{
    const isRanked=g?.self_ranked===true;
    const rawHcp=isRanked?String(g.hcp??"").trim():"";
