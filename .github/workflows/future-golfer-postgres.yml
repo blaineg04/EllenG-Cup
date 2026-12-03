@@ -1,5 +1,7 @@
 name: Future golfer registration PostgreSQL integration
 on:
+  push:
+    branches: [test/tournament-completion]
   pull_request:
     paths:
       - 'supabase/migrations/*independent_golfer_directory.sql'
@@ -48,3 +50,4 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/independent_golfer_directory_isolation.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/future_event_enrollment_isolation.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/future_golfer_rpc_authorization.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/tournament_completion_isolation.sql
