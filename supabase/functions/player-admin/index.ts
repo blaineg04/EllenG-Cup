@@ -86,6 +86,49 @@ Deno.serve(async(req:Request)=>{
       return json({ok:true,username,user_id:newId,...(temporary?{temporary_password:password}:{})});
     }
 
+    if(["get_directory_account","update_directory_profile","reset_directory_password"].includes(action)){
+      if(draftId!=="elleng-cup")return json({error:"Invalid directory scope."},400);
+      const id=String(body?.directory_id||"");
+      if(!/^[0-9a-f-]{36}$/i.test(id))return json({error:"Invalid golfer ID."},400);
+      const {data:entry,error:entryError}=await admin.from("elleng_golfer_directory")
+        .select("id,player_user_id").eq("owner_id",user.id).eq("id",id).maybeSingle();
+      if(entryError)throw entryError;
+      if(!entry)return json({error:"Directory golfer not found."},404);
+      if(action==="update_directory_profile"){
+        const name=String(body?.name||"").trim();
+        const handicap=String(body?.handicap??"").trim();
+        const photo_url=String(body?.photo_url??"").trim();
+        const number=Number(handicap);
+        const band=handicap&&Number.isFinite(number)?bandFromHandicap(number):String(body?.band||"");
+        if(!name||name.length>160||!["","A","B","C","D"].includes(band)||
+           (handicap&&(!Number.isFinite(number)||number<0||number>54))||
+           photo_url.length>2048||(photo_url&&!/^https?:\/\//i.test(photo_url)))
+          return json({error:"Check the name, handicap, band and photo URL."},400);
+        const {error}=await admin.from("elleng_golfer_directory")
+          .update({name,handicap,band,photo_url,updated_at:new Date().toISOString()})
+          .eq("id",id).eq("owner_id",user.id);
+        if(error?.code==="23505")return json({error:"A golfer with that name already exists."},409);
+        if(error)throw error;
+        return json({ok:true});
+      }
+      if(!entry.player_user_id)return json({error:"No login linked."},404);
+      const {data:linked,error}=await admin.auth.admin.getUserById(entry.player_user_id);
+      if(error||!linked?.user?.email?.endsWith(DOMAIN))return json({error:"Player login unavailable."},404);
+      const username=linked.user.email.slice(0,-DOMAIN.length);
+      if(action==="get_directory_account")return json({ok:true,username});
+      // Legacy accounts retain their own password-management path.
+      const {data:legacy,error:legacyError}=await admin.from("elleng_player_accounts")
+        .select("user_id").eq("draft_id",draftId).eq("user_id",entry.player_user_id).maybeSingle();
+      if(legacyError)throw legacyError;
+      if(legacy)return json({error:"Use the existing player card to reset this login."},409);
+      const temporary_password="EG-"+crypto.randomUUID().replaceAll("-","")+"a1!";
+      const {error:resetError}=await admin.auth.admin.updateUserById(entry.player_user_id,{
+        password:temporary_password,app_metadata:{directory_password_pending:true}
+      });
+      if(resetError)throw resetError;
+      return json({ok:true,username,temporary_password});
+    }
+
     if(action==="list"){
       const {data,error}=await admin.from("elleng_player_accounts").select("golfer_index,user_id,username,display_name,photo_url,must_change_password").eq("draft_id",draftId).order("golfer_index");
       if(error) throw error;
