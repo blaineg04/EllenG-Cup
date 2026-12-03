@@ -1343,6 +1343,10 @@ body:has(#appHub:not(.hidden)) #simpleHubBackBtn{display:none!important}
  #courseScorecard .course-table-mobile tbody th{font-weight:800;background:#f3f6f7}
 }
 
+#tournamentLanding .golfer-feature-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(142px,1fr));gap:8px;margin-top:18px}
+#tournamentLanding .golfer-feature-grid button{min-height:44px}
+body.golfer-between-events #clubhouseView .clubhouse-weather-card ~ .card{display:none!important}
+body.golfer-between-events #leaderboardView > :not(#myProfilePhotoCard):not(#myHandicapCard){display:none!important}
 </style>
 
 <link rel="manifest" href="manifest.webmanifest">
@@ -3191,6 +3195,21 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
   <h2 id="tournamentLandingTitle">Current Tournament</h2>
   <div id="tournamentLandingStatus" role="status"></div>
   <div id="tournamentLandingContent"></div>
+  <nav class="golfer-feature-grid" aria-label="Golfer features">
+    <button type="button" data-golfer-feature="profile" class="secondary">My Profile &amp; Handicap</button>
+    <button type="button" data-golfer-feature="players" class="secondary">Golfer Directory</button>
+    <button type="button" data-golfer-feature="clubhouse" class="secondary">Clubhouse</button>
+    <button type="button" data-golfer-feature="course" class="secondary">Course</button>
+    <button type="button" data-golfer-feature="rules" class="secondary">Tournament Rules</button>
+    <button type="button" data-golfer-event="leaderboard" class="secondary">My Score &amp; Leaderboard</button>
+    <button type="button" data-golfer-event="teams" class="secondary">Draft &amp; Teams</button>
+    <button type="button" data-golfer-event="scoring" class="secondary">Captain Scoring</button>
+    <button type="button" data-golfer-event="rankings" class="secondary">Player Rankings</button>
+    <button type="button" data-golfer-event="progress" class="secondary">Hole Progress</button>
+    <button type="button" data-golfer-event="trash" class="secondary">Trash Talk</button>
+    <button type="button" data-golfer-event="extras" class="secondary">Tournament Extras</button>
+  </nav>
+  <p id="golferEventNotice" class="status" role="status"></p>
 </section>
 
 <section id="app" class="hidden">
@@ -6293,7 +6312,51 @@ $("independentProfileSignOut").addEventListener("click",async()=>{
  user=null;$("independentProfileCard").classList.add("hidden");await enterViewer();
 });
 let tournamentLandingRequest=0;
+let golferCurrentEvent=null;
+const golferEventViews=new Set(["leaderboard","teams","scoring","rankings","progress","trash","extras"]);
+const golferClubViews=new Set(["clubhouse","course","rules"]);
+
+function openGolferEventFeature(view){
+ if(!user||!golferEventViews.has(view))return;
+ if(golferCurrentEvent?.scoring_id){
+   location.assign("./scoring.html?current=1&view="+encodeURIComponent(view));
+   return;
+ }
+ $("golferEventNotice").textContent="This feature opens when the commissioner creates a tournament.";
+}
+
+async function openGolferClubFeature(view){
+ if(!user)return;
+ if(view==="players"){
+   const current=prepareTournamentLanding("Golfer Directory","Loading golfers…");
+   await loadPublicRoster();
+   if(!current())return;
+   $("tournamentLandingStatus").textContent=publicRosterUnavailable?"Golfer directory unavailable. Try again.":"";
+   $("tournamentLandingContent").innerHTML=publicRoster.length
+     ? "<ul>"+publicRoster.map(player=>"<li>"+esc(player.displayName)+"</li>").join("")+"</ul>"
+     : publicRosterUnavailable?"":"<p>No registered golfers to display.</p>";
+   return;
+ }
+ if(!golferClubViews.has(view)&&view!=="profile")return;
+ tournamentLandingRequest++;
+ document.body.classList.add("golfer-between-events");
+ $("tournamentLanding").classList.add("hidden");
+ $("app").classList.remove("hidden");
+ $("app").style.display="";
+ setMobileNavVisible(true);
+ renderAll();
+ showView(view);
+ if(view==="profile"){
+   document.body.classList.add("my-profile-open");
+   $("myProfilePhotoCard").open=true;
+ }
+}
+document.querySelectorAll("[data-golfer-feature]").forEach(button=>button.addEventListener("click",()=>openGolferClubFeature(button.dataset.golferFeature)));
+document.querySelectorAll("[data-golfer-event]").forEach(button=>button.addEventListener("click",()=>openGolferEventFeature(button.dataset.golferEvent)));
+
 function prepareTournamentLanding(title, loading){
+ document.body.classList.remove("golfer-between-events","my-profile-open");
+ $("golferEventNotice").textContent="";
  const request=++tournamentLandingRequest;
  const session=user;
  $("app").classList.add("hidden");
@@ -6310,6 +6373,7 @@ function prepareTournamentLanding(title, loading){
 }
 
 async function openTournamentLanding(){
+ golferCurrentEvent=null;
  const isCurrent=prepareTournamentLanding("Current Tournament","Loading current tournament…");
  try{
    const {data,error}=await db.rpc("elleng_current_tournament");
@@ -6317,6 +6381,7 @@ async function openTournamentLanding(){
    if(!isCurrent())return;
    const status=$("tournamentLandingStatus");
    const root=$("tournamentLandingContent");
+   golferCurrentEvent=data;
    if(!data){status.textContent="No active tournament";return;}
    $("tournamentLandingTitle").textContent=data.title;
    status.textContent=formatTournamentDate(data.event_date);
@@ -6385,7 +6450,9 @@ async function enterCurrentScoring(){
  $("app").style.display="";
  setMobileNavVisible(true);
  renderAll();
- forceSignedInHome();
+ const requestedView=new URLSearchParams(location.search).get("view");
+ if(golferEventViews.has(requestedView))showView(requestedView);
+ else forceSignedInHome();
  subscribeLive();
 }
 
@@ -6445,7 +6512,7 @@ async function signOutFromHub(){
  try{
    const {error}=await db.auth.signOut();if(error)throw error;
    sessionStorage.removeItem("elleng_internal_menu");
-   user=null;rsvpLoadRequest++;rsvps=[];eventRsvpCounts=null;captainTeam=null;isCommissioner=false;currentGolferIndex=null;currentUsername="";mustChangePassword=false;
+   user=null;golferCurrentEvent=null;document.body.classList.remove("golfer-between-events","my-profile-open");rsvpLoadRequest++;rsvps=[];eventRsvpCounts=null;captainTeam=null;isCommissioner=false;currentGolferIndex=null;currentUsername="";mustChangePassword=false;
    document.body.classList.add("login-mode");setMobileNavVisible(false);
    if($("appHub"))$("appHub").classList.add("hidden");
    if($("app"))$("app").classList.add("hidden");
@@ -6471,6 +6538,19 @@ function openHubView(view){
  if(view==="scoring"){showView("home");return}
 }
 function showView(name){
+ if(document.body.classList.contains("golfer-between-events")){
+   if(name==="home"){void openTournamentLanding();return;}
+   if(name==="players"){void openGolferClubFeature("players");return;}
+   if(name==="admin"&&isCommissioner){
+     document.body.classList.remove("golfer-between-events");
+   }else if(name==="profile"){
+     name="leaderboard";
+     document.body.classList.add("my-profile-open");
+   }else if(!golferClubViews.has(name)){
+     void openTournamentLanding().then(()=>openGolferEventFeature(name));
+     return;
+   }
+ }
  if(name!=="leaderboard")document.body.classList.remove("my-profile-open");
  if(!user){enterViewer();return}
  if(name==="scoring"&&!(isCommissioner||captainTeam!=null))name="handicap";
@@ -6565,7 +6645,7 @@ if($("trashBackBtn"))$("trashBackBtn").addEventListener("click",()=>{showView("h
 
 if(moreBackdrop)moreBackdrop.addEventListener("click",e=>{if(e.target===moreBackdrop)closeMoreMenu()});
 document.querySelectorAll("[data-more-view]").forEach(b=>b.addEventListener("click",()=>{closeMoreMenu();showView(b.dataset.moreView)}));
-if($("moreMyProfileBtn"))$("moreMyProfileBtn").addEventListener("click",()=>{closeMoreMenu();showView("leaderboard");document.body.classList.add("my-profile-open");const panel=$("myProfilePhotoCard");if(panel){panel.open=true;panel.scrollIntoView({behavior:"instant",block:"start"})}});
+if($("moreMyProfileBtn"))$("moreMyProfileBtn").addEventListener("click",()=>{closeMoreMenu();showView(document.body.classList.contains("golfer-between-events")?"profile":"leaderboard");document.body.classList.add("my-profile-open");const panel=$("myProfilePhotoCard");if(panel){panel.open=true;panel.scrollIntoView({behavior:"instant",block:"start"})}});
 if($("playerDirectory"))$("playerDirectory").addEventListener("click",e=>{
  const row=e.target.closest("[data-player-profile]");if(!row)return;
  selectedPlayerProfileIndex=Number(row.dataset.playerProfile);renderPlayerProfileCards();
