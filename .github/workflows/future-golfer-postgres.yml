@@ -52,4 +52,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/independent_golfer_directory_isolation.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/future_event_enrollment_isolation.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/future_golfer_rpc_authorization.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/tests/current_tournament_landing.sql
+          score_rpc_sql="$(mktemp)"
+          sed -n '/^CREATE OR REPLACE FUNCTION public.elleng_save_own_score_atomic(/,/^GRANT EXECUTE ON FUNCTION public.elleng_save_own_score_atomic/p' db/releases/shamble-points/install.sql > "$score_rpc_sql"
+          test -s "$score_rpc_sql"
+          psql -v ON_ERROR_STOP=1 -v score_rpc_sql="$score_rpc_sql" -f supabase/tests/current_tournament_landing.sql
