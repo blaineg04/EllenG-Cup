@@ -50,7 +50,7 @@ Deno.serve(async (request) => {
     if (!member) return reply(200, { players });
 
     const { data: directory, error: directoryError } = await admin.from('elleng_golfer_directory')
-      .select('name,photo_url,player_user_id').eq('owner_id', draft.owner_id).order('name').limit(1000);
+      .select('name,photo_url,player_user_id,handicap').eq('owner_id', draft.owner_id).order('name').limit(1000);
     if (directoryError) return reply(200, { players, directoryUnavailable: true });
 
     const linkedIds = new Set(legacyAccounts.map(account => account.user_id));
@@ -58,10 +58,17 @@ Deno.serve(async (request) => {
     const unassigned = (directory || []).filter(entry => entry.player_user_id
       ? !linkedIds.has(entry.player_user_id)
       : !legacyNames.has(entry.name.trim().toLowerCase()))
-      .map(entry => ({
-        displayName: entry.name.trim(), photoUrl: entry.photo_url || '', participating: false,
-        golferIndex: null, accountIndex: null, directoryOnly: true,
-      })).filter(entry => entry.displayName);
+      .map(entry => {
+        const rawHandicap = String(entry.handicap ?? '').trim();
+        const handicap = Number(rawHandicap);
+        const rankBand = rawHandicap && Number.isFinite(handicap) && handicap >= 0 && handicap <= 54
+          ? handicap <= 9 ? 'A' : handicap <= 17 ? 'B' : handicap <= 25 ? 'C' : 'D'
+          : null;
+        return {
+          displayName: entry.name.trim(), photoUrl: entry.photo_url || '', participating: false,
+          golferIndex: null, accountIndex: null, directoryOnly: true, rankBand,
+        };
+      }).filter(entry => entry.displayName);
     return reply(200, { players: [...players, ...unassigned] });
   } catch {
     return reply(500, { error: 'Roster unavailable' });
