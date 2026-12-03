@@ -121,7 +121,7 @@ Deno.serve(async(req:Request)=>{
         .select("user_id").eq("draft_id",draftId).eq("user_id",entry.player_user_id).maybeSingle();
       if(legacyError)throw legacyError;
       if(legacy)return json({error:"Use the existing player card to reset this login."},409);
-      const temporary_password="EG-"+crypto.randomUUID().replaceAll("-","")+"a1!";
+      const temporary_password="golf01";
       const {error:resetError}=await admin.auth.admin.updateUserById(entry.player_user_id,{
         password:temporary_password,app_metadata:{directory_password_pending:true}
       });
