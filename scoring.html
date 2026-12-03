@@ -3800,10 +3800,11 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
     <div class="row between"><strong style="font-size:16px">Player Band Guide</strong><span class="badge" style="background:#fff3c8;color:#6c5200">HANDICAP RANGES</span></div>
     <div class="band-guide" style="margin-bottom:0"><div class="band-guide-item"><strong>A</strong><span>0–9 HCP</span></div><div class="band-guide-item"><strong>B</strong><span>10–17 HCP</span></div><div class="band-guide-item"><strong>C</strong><span>18–25 HCP</span></div><div class="band-guide-item"><strong>D</strong><span>26+ HCP</span></div></div>
   </div>
-  <div id="directoryGroupAssignments" class="admin-group-list"></div>
+  <button id="directoryEnrollmentShortcut" type="button" class="secondary">Future Event Enrollment</button>
   <div class="section-toolbar"><button id="savePlayers" class="primary save-wide">Save Player Changes</button></div>
   <div class="player-admin-row" style="font-size:12px;font-weight:800;color:var(--muted);margin-top:10px"><div>PLAYER</div><div>BAND</div><div>HCP</div><div class="player-team">TEAM</div><div></div></div>
   <div id="playerEditor"></div>
+  <div id="directoryGroupAssignments"></div>
   <div id="registeredAccountSummary" style="margin:18px 0 0;border-top:2px solid var(--line);padding-top:14px"></div>
   <div class="note" style="margin-top:8px">Photos stay with the golfer profile and carry forward with the roster unless you change or remove the URL.</div><div id="playerEditMsg" class="status" style="margin-top:9px"></div>
 </div>
@@ -4765,7 +4766,7 @@ function renderUnassignedDirectoryGolfers(){
  const signature=JSON.stringify(golfers);
  if(signature===directoryEditorSignature)return;
  directoryEditorSignature=signature;
- root.innerHTML=golfers.length?`<h3>Unassigned golfers</h3>${golfers.map(g=>`<details class="card" data-directory-editor="${esc(g.id)}">
+ root.innerHTML=golfers.length?golfers.map(g=>`<details class="card" data-directory-editor="${esc(g.id)}">
  <summary><strong>${esc(g.name)}</strong> · Available / Unassigned</summary>
  <form class="directory-player-form">
  <div class="player-admin-row">
@@ -4785,7 +4786,7 @@ function renderUnassignedDirectoryGolfers(){
  '<button type="button" class="secondary" data-directory-create>Create Login</button>'}
  <div class="status" role="status"></div>
  </form>
- </details>`).join("")}<button id="directoryEnrollmentShortcut" type="button" class="secondary">Future Event Enrollment</button>`:"";
+ </details>`).join(""):"";
  root.querySelectorAll("[data-directory-editor]").forEach(card=>{
    const id=card.dataset.directoryEditor,form=card.querySelector("form"),status=form.querySelector("[role=status]");
    const field=name=>form.elements.namedItem(name);
@@ -4834,10 +4835,6 @@ function renderUnassignedDirectoryGolfers(){
      await createTemporaryDirectoryLogin(id,status);
      create.hidden=true;
    }));
- });
- $("directoryEnrollmentShortcut")?.addEventListener("click",()=>{
-   $("futureEventSelect")?.scrollIntoView({block:"center",behavior:"smooth"});
-   $("futureEventSelect")?.focus({preventScroll:true});
  });
 }
 
@@ -7278,6 +7275,10 @@ async function refreshFutureEventRoster(){
    roster.append(preview,output);
  }catch(e){if(request!==futureRosterRequest)return;$("futureEventMsg").textContent="Unable to load future event roster: "+(e?.message||"Unknown error");}
 }
+$("directoryEnrollmentShortcut")?.addEventListener("click",()=>{
+   $("futureEventSelect")?.scrollIntoView({block:"center",behavior:"smooth"});
+   $("futureEventSelect")?.focus({preventScroll:true});
+ });
 $("futureEventSelect").addEventListener("change",()=>void refreshFutureEventRoster());
 $("createFutureEventBtn").addEventListener("click",async()=>{
  if(!isCommissioner)return;
