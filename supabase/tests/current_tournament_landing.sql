@@ -57,7 +57,8 @@ begin
   -- Both creations above share a transaction timestamp in this fixture.
   update public.elleng_future_events set created_at=created_at+interval '1 second' where id=second_event;
   if public.elleng_current_tournament() is distinct from jsonb_build_object(
-    'title','Second event','event_date',current_date+14,'players','[]'::jsonb
+    'title','Second event','event_date',current_date+14,'players','[]'::jsonb,
+    'scoring_id','event-'||second_event::text
   ) then
     raise exception 'New tournament should start with an empty roster';
   end if;
