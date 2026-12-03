@@ -15,6 +15,7 @@ create table public.elleng_captains(draft_id text not null, user_id uuid not nul
 \ir ../migrations/20261202000000_current_tournament_read.sql
 \ir ../migrations/20261202000001_provision_event_scoring_scope.sql
 \ir ../migrations/20261202000002_sync_event_enrollment_scoring.sql
+\ir ../migrations/20261202000003_link_legacy_directory_account.sql
 
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
 
@@ -62,9 +63,10 @@ begin
   ) then
     raise exception 'New tournament should start with an empty roster';
   end if;
-  update public.elleng_golfer_directory
-     set player_user_id='22222222-2222-4222-8222-222222222222'
-   where id=golfer_id;
+  insert into public.elleng_player_accounts(draft_id,golfer_index,user_id,email)
+  values('elleng-cup',0,'22222222-2222-4222-8222-222222222222','member@example.test');
+  perform public.elleng_set_future_enrollment(second_event,golfer_id,true);
+  perform public.elleng_link_legacy_directory_account(golfer_id,0);
   perform public.elleng_set_future_enrollment(second_event,golfer_id,true);
   perform public.elleng_set_future_enrollment(second_event,golfer_id,true);
   if not exists (
