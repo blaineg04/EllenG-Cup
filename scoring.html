@@ -6667,13 +6667,29 @@ async function completedTournamentRefs(){
  return events;
 }
 
+function openLoadedTournamentHistory(root,id){
+ if(id!==TOURNAMENT_ID||!tournamentIsComplete())return false;
+ root.innerHTML='<button type="button" class="secondary">← All tournaments</button>'+completedTournamentMarkup();
+ root.querySelector("button").addEventListener("click",renderCompletedTournamentHistory);
+ return true;
+}
+
 async function renderCompletedTournamentHistory(){
  const root=$("completedTournamentHistory");
  root.textContent="Loading tournament history…";
  try{
    const events=await completedTournamentRefs();
-   root.innerHTML=events.length?`<ul>${events.map(event=>`<li><a href="./scoring.html?history=${encodeURIComponent(event.tournament_id)}">${esc(event.name)} · ${esc(formatTournamentDate(event.event_date))}</a></li>`).join("")}</ul>`:
+   root.innerHTML=events.length?`<ul>${events.map(event=>`<li><a data-history-id="${esc(event.tournament_id)}" href="./scoring.html?history=${encodeURIComponent(event.tournament_id)}">${esc(event.name)} · ${esc(formatTournamentDate(event.event_date))}</a></li>`).join("")}</ul>`:
      '<div class="note">No completed tournaments yet.</div>';
+   for(const link of root.querySelectorAll("[data-history-id]")){
+     link.addEventListener("click",click=>{
+       const id=link.dataset.historyId;
+       if(id!==TOURNAMENT_ID||!tournamentIsComplete())return;
+       click.preventDefault();
+       try{openLoadedTournamentHistory(root,id);}
+       catch(e){root.textContent="Tournament results could not load. Open History to try again.";}
+     });
+   }
  }catch(e){root.textContent="Tournament history unavailable. Try again.";}
 }
 
@@ -6689,9 +6705,11 @@ async function openReadOnlyHistory(id){
  try{
    const event=(await completedTournamentRefs()).find(row=>row.tournament_id===id);
    if(!event){root.textContent="Completed tournament unavailable.";return;}
-   TOURNAMENT_ID=event.tournament_id;
-   DRAFT_ID=event.draft_id;
-   await loadBase();
+   if(TOURNAMENT_ID!==event.tournament_id||DRAFT_ID!==event.draft_id){
+     TOURNAMENT_ID=event.tournament_id;
+     DRAFT_ID=event.draft_id;
+     await loadBase();
+   }
    if(!tournamentIsComplete()){root.textContent="Completed tournament unavailable.";return;}
    await loadScores();
    root.innerHTML=completedTournamentMarkup();
