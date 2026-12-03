@@ -1,4 +1,4 @@
-const CACHE="elleng-cup-v2.7.47";
+const CACHE="elleng-cup-v2.7.92";
 const STATIC=[
   "./config.js?v=2.7.47",
   "./common.js?v=2.7.47",
@@ -37,7 +37,10 @@ self.addEventListener("fetch",event=>{
 
   // HTML/navigation is always fetched fresh. Never save HTML in the app cache.
   if(req.mode==="navigate" || url.pathname.endsWith(".html") || url.pathname==="/"){
-    event.respondWith(fetch(req,{cache:"no-store"}));
+    event.respondWith(fetch(req,{cache:"no-store"}).catch(()=>new Response(
+      '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EllenG Cup</title><body style="margin:24px;font-family:system-ui;color:#08253b"><h1>EllenG Cup</h1><p>The app could not connect. Check your connection and reopen the main menu.</p><a href="/scoring?recover=1">Open Main Menu</a></body></html>',
+      {status:503,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}}
+    )));
     return;
   }
 
