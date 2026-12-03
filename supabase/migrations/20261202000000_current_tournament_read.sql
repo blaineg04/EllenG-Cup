@@ -10,6 +10,7 @@ as $$
   select jsonb_build_object(
     'title', event.title,
     'event_date', event.event_date,
+    'scoring_id', tournament.id,
     'players', coalesce((
       select jsonb_agg(golfer.name order by lower(golfer.name), golfer.id)
       from public.elleng_future_event_enrollments enrollment
@@ -22,6 +23,8 @@ as $$
   from public.elleng_future_events event
   join public.elleng_drafts draft on draft.id = 'elleng-cup'
     and draft.owner_id = event.owner_id
+  left join public.elleng_tournaments tournament on tournament.id='event-'||event.id::text
+    and tournament.draft_id=tournament.id
   where (select auth.uid()) = draft.owner_id
      or exists (
        select 1 from public.elleng_player_accounts account
