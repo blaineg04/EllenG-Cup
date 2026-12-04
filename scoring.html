@@ -4470,16 +4470,22 @@ function archivedWinner(a){
 }
 function renderTrophyRoom(){
  const root=$("trophyRoom");if(!root)return;const rows=completedArchiveRows();
- if(!rows.length){root.innerHTML='<div class="note">No completed archived EllenG Cup tournaments yet. The first champion will start the Trophy Room.</div>';return}
+ if(!rows.length){
+   root.innerHTML='<button type="button" class="secondary">Tournament History</button>';
+   root.querySelector("button").addEventListener("click",()=>showView("history"));
+   return;
+ }
  root.innerHTML=rows.map(a=>{const w=archivedWinner(a);return `<div class="trophy-card"><div class="cup">🏆</div><h3>${esc(a.name||"EllenG Cup")}</h3><div class="status">${esc(a.tournament_date||String(a.archived_at||"").slice(0,10))}</div><div style="margin-top:10px;font-weight:900">${w?esc(w.name):"Completed Tournament"}</div></div>`}).join("");
 }
 function renderSeasonStandings(){
  const root=$("seasonStandings");if(!root)return;
+ if(tournamentIsComplete()){root.innerHTML='<div class="note">Standings will appear when the next tournament starts scoring.</div>';return;}
  const live=totals().sort((a,b)=>(b.rankPoints??b.pts)-(a.rankPoints??a.pts)||a.team-b.team);
  root.innerHTML=live.map((x,n)=>`<div class="leader-row"><div class="place">${n+1}</div><div><strong>${esc(teams[x.team]?.name||`Team ${x.team+1}`)}</strong><div class="status">Current tournament</div></div><div class="pts">${fmt(x.pts)} pts</div><div class="thru">${x.thru?`Thru ${x.thru}`:"—"}</div></div>`).join("")||'<div class="note">Season standings begin with the current tournament.</div>';
 }
 function renderRivalryWatch(){
  const el=$("rivalryWatch");if(!el)return;
+ if(tournamentIsComplete()){el.innerHTML='<div class="note">Matchups will appear when the next tournament starts scoring.</div>';return;}
  const official=totals();
  const hasOfficialPoints=official.some(x=>Number(x?.pts)>0);
  if(!hasOfficialPoints){el.innerHTML='<div class="note">Rivalry Watch will appear once official Cup points begin posting.</div>';return}
@@ -6254,6 +6260,7 @@ function playerRoundStats(gi){
 }
 function renderTournamentMvp(){
  const root=$("tournamentMvpCard");if(!root)return;
+ if(tournamentIsComplete()){root.innerHTML='<div class="note">Player of the Round will appear once the next tournament has individual scores.</div>';return;}
  const golfers=draftState?.golfers||[];
  const ranked=golfers.map((g,gi)=>({g,gi,...playerRoundStats(gi)})).filter(x=>x.holes>0).sort((a,b)=>a.totalToPar-b.totalToPar||b.eagles-a.eagles||b.birds-a.birds||b.holes-a.holes);
  if(!ranked.length){root.innerHTML='<div class="note" style="margin-top:12px">Player of the Round will appear once individual scoring data is available.</div>';return}
@@ -6269,6 +6276,7 @@ function teamHolePerformance(ti,h){
 }
 function renderBestWorstHoleRecap(){
  const root=$("bestWorstHoleRecap");if(!root)return;
+ if(tournamentIsComplete()){root.innerHTML='<div class="note">The recap will appear as scores are posted in the next tournament.</div>';return;}
  const cards=(teams||[]).map((t,ti)=>{
   const perf=[];for(let h=1;h<=18;h++){const p=teamHolePerformance(ti,h);if(p)perf.push(p)}
   if(!perf.length)return "";
