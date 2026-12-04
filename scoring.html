@@ -4498,7 +4498,14 @@ function renderTournamentAwards(){
  if($("awardsStatus"))$("awardsStatus").textContent=String(tournament?.status||'setup').toUpperCase()==='COMPLETE'?'FINAL':'LIVE';
 }
 function renderCommissionerControlRoom(){
- const root=$("commissionerControlRoom"),alert=$("commissionerControlAlert");if(!root||!alert||!isCommissioner)return;const holes=completedHoles(),snap=leaderSnapshot();let nextHole=1;while(nextHole<=18&&holes.includes(nextHole))nextHole++;
+ const root=$("commissionerControlRoom"),alert=$("commissionerControlAlert");
+ if(!root||!alert||!isCommissioner)return;
+ if(tournamentIsComplete()){
+   root.innerHTML=`<div class="control-card"><span>OFFICIAL HOLES</span><strong>0 / 18</strong></div><div class="control-card"><span>CURRENT LEADER</span><strong>—</strong></div><div class="control-card"><span>NEXT ACTIVE HOLE</span><strong>—</strong></div><div class="control-card"><span>PLAYER STATUS</span><strong>—</strong></div>`;
+   alert.innerHTML="<strong>No active tournament.</strong> Completed results are in Tournament History.";
+   return;
+ }
+ const holes=completedHoles(),snap=leaderSnapshot();let nextHole=1;while(nextHole<=18&&holes.includes(nextHole))nextHole++;
  const pending=nextHole<=18?teams.filter((_,ti)=>!scores.some(x=>Number(x.team_index)===ti&&Number(x.hole)===nextHole&&x.score!=null)).map(t=>t.name):[];
  const logged='Live account tracking is not enabled';
  root.innerHTML=`<div class="control-card"><span>OFFICIAL HOLES</span><strong>${holes.length} / 18</strong><div class="status">Completed by every team</div></div><div class="control-card"><span>CURRENT LEADER</span><strong>${snap?(snap.tied?'Tied':esc(teams[snap.team]?.name||`Team ${snap.team+1}`)):'—'}</strong><div class="status">${snap?`${snap.pts.toFixed(snap.pts%1?1:0)} Cup pts`:'No official points yet'}</div></div><div class="control-card"><span>NEXT ACTIVE HOLE</span><strong>${nextHole<=18?'Hole '+nextHole:'Complete'}</strong><div class="status">${nextHole<=18?`${teams.length-pending.length}/${teams.length} teams posted`:'Round finished'}</div></div><div class="control-card"><span>PLAYER STATUS</span><strong>${(draftState?.golfers||[]).filter(g=>(g?.name||'').trim()).length}</strong><div class="status">${logged}</div></div>`;
@@ -4592,7 +4599,17 @@ function renderTournamentRecap(){
  root.innerHTML=`<div class="recap-podium">${pod}</div><div class="recap-stats"><div class="recap-stat"><span class="status">BEST TO PAR</span><strong>${esc(bestText)}</strong></div><div class="recap-stat"><span class="status">GATOR HOLE</span><strong>${esc(gator)}</strong></div><div class="recap-stat"><span class="status">FINAL CARGO SHOT</span><strong>${esc(cargo)}</strong></div></div>`;
 }
 function renderTournamentHealth(){
- if(!isCommissioner||!draftState)return;let incomplete=0,missing=0;const next=[];for(let h=1;h<=18;h++){const miss=teams.map((t,ti)=>(typeof isShamblePoints==="function"&&isShamblePoints()?shambleSummary().holes[h-1]?.[ti]?.complete:scores.some(x=>Number(x.team_index)===ti&&Number(x.hole)===h&&x.score!=null))?null:t.name).filter(Boolean);if(miss.length){incomplete++;missing+=miss.length;if(next.length<4)next.push(`Hole ${h}: ${miss.join(', ')}`)}}
+ if(!isCommissioner||!draftState)return;
+ if(tournamentIsComplete()){
+   for(const id of ["healthMissingScores","healthIncompleteHoles","healthUnassignedPlayers","healthMissingCaptains"]){
+     if($(id))$(id).textContent="—";
+   }
+   const badge=$("healthOverallBadge");
+   if(badge){badge.textContent="NO ACTIVE TOURNAMENT";badge.style.removeProperty("background");badge.style.removeProperty("color");}
+   $("healthAlerts")?.replaceChildren();
+   return;
+ }
+ let incomplete=0,missing=0;const next=[];for(let h=1;h<=18;h++){const miss=teams.map((t,ti)=>(typeof isShamblePoints==="function"&&isShamblePoints()?shambleSummary().holes[h-1]?.[ti]?.complete:scores.some(x=>Number(x.team_index)===ti&&Number(x.hole)===h&&x.score!=null))?null:t.name).filter(Boolean);if(miss.length){incomplete++;missing+=miss.length;if(next.length<4)next.push(`Hole ${h}: ${miss.join(', ')}`)}}
  const golfers=Array.isArray(draftState.golfers)?draftState.golfers:[],unassigned=golfers.filter((g,i)=>(g?.name||'').trim()&&golferTeamIndex(i)==null).length,missingCaptains=teams.filter(t=>!String(t?.captain||'').trim()).length;
  if($("healthMissingScores"))$("healthMissingScores").textContent=String(missing);if($("healthIncompleteHoles"))$("healthIncompleteHoles").textContent=String(incomplete);if($("healthUnassignedPlayers"))$("healthUnassignedPlayers").textContent=String(unassigned);if($("healthMissingCaptains"))$("healthMissingCaptains").textContent=String(missingCaptains);
  const issues=missing+unassigned+missingCaptains;if($("healthOverallBadge")){$("healthOverallBadge").textContent=issues===0?"READY":"ATTENTION";$("healthOverallBadge").style.background=issues===0?"#087c42":"#fff3c8";$("healthOverallBadge").style.color=issues===0?"#fff":"#6c5200"}
