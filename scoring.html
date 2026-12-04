@@ -3736,7 +3736,7 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
   </div>
   <div class="admin-grid">
 
-    <label><small>Golf course</small><select id="courseSelect"><option value="">— Select / keep current —</option><option value="bayou-din">Bayou Din Golf Club — Beaumont, TX</option><option value="brentwood">Brentwood Country Club — Beaumont, TX</option><option value="babe-zaharias">Babe Zaharias Golf Course — Port Arthur, TX</option></select></label>
+    <label><small>Golf course</small><select id="courseSelect"><option value="">— Select / keep current —</option><option value="bayou-din">Bayou Din Golf Club — Beaumont, TX</option><option value="brentwood">Brentwood Country Club — Beaumont, TX</option><option value="babe-zaharias">Babe Zaharias Golf Course — Port Arthur, TX</option><option value="national-gc-louisiana">The National Golf Club of Louisiana — Westlake, LA</option></select></label>
     <label><small>Course routing</small><select id="courseRouteSelect"><option value="front-back">Front → Back</option><option value="links-front">Links → Front</option><option value="links-back">Links → Back</option></select></label>
     <label><small>Tournament status</small><select id="statusSelect"><option value="setup">Setup</option><option value="live">Live</option><option value="complete">Complete</option><option value="archived">Archived</option></select></label>
     <label><small>Tournament date</small><input id="tournamentDateInput" type="date"></label>
@@ -4099,6 +4099,21 @@ const COURSE_LIBRARY={
    routes:{
     "championship-18":{label:"Championship 18",par:[4,3,5,4,4,4,3,4,5,5,4,3,5,4,3,4,4,4],handicap:[13,15,1,11,7,9,17,5,3,2,14,16,4,12,18,10,8,6],blue:[368,174,542,388,416,385,186,428,538,513,369,196,564,396,177,398,401,428],white:[340,148,510,358,378,358,155,398,518,476,339,165,530,371,149,368,372,400],gold:[235,125,463,291,320,321,120,369,455,437,297,137,510,337,119,349,331,352],red:[212,109,407,281,311,301,113,304,377,410,278,119,438,310,111,293,306,322]}
    }
+ },
+ "national-gc-louisiana":{
+   name:"The National Golf Club of Louisiana",location:"Westlake, LA",
+   tees:[{key:"black",label:"Black",short:"Bk"},{key:"blue",label:"Blue",short:"Bl"},{key:"white",label:"White"},{key:"gold",label:"Gold"},{key:"red",label:"Red"}],
+   routes:{
+    "championship-18":{
+      label:"Championship 18",
+      par:[4,5,3,4,4,3,4,5,4,5,3,4,4,3,4,4,5,4],
+      black:[442,528,184,366,450,208,458,510,418,552,170,435,397,198,408,424,510,430],
+      blue:[411,495,158,337,415,180,439,475,394,518,151,414,377,187,371,398,486,398],
+      white:[386,472,133,310,388,167,412,441,368,494,144,392,354,169,351,371,460,365],
+      gold:[363,445,114,288,340,142,363,415,345,467,132,344,324,131,344,343,424,339],
+      red:[325,417,98,273,317,134,340,396,320,440,123,326,302,119,319,314,389,315]
+    }
+   }
  }
 };
 function activeCourseId(){return draftState?.courseId&&COURSE_LIBRARY[draftState.courseId]?draftState.courseId:"bayou-din"}
@@ -4113,7 +4128,7 @@ function tournamentCourseLabel(){
 }
 function courseYardage(h,tee){const r=activeCourseRoute();return Number(r?.[tee]?.[h-1]||0)}
 function courseTotal(tee){const vals=activeCourseRoute()?.[tee];return Array.isArray(vals)?vals.reduce((a,b)=>a+Number(b||0),0):0}
-function activeTeeLine(h,compact=false){const c=activeCourse();return (c.tees||[]).map(t=>`${compact?t.label.charAt(0):t.label} ${courseYardage(h,t.key)}`).join(" • ")}
+function activeTeeLine(h,compact=false){const c=activeCourse();return (c.tees||[]).map(t=>`${compact?(t.short||t.label.charAt(0)):t.label} ${courseYardage(h,t.key)}`).join(" • ")}
 function renderCourse(){
  const courseSel=$("courseBrowseSelect"), routeSel=$("courseBrowseRouteSelect");
  const activeId=activeCourseId(), activeRouteId=activeCourseRouteId();
@@ -4134,7 +4149,13 @@ function renderCourse(){
  const r=c.routes[browseRoute];
  const browsingActive=browseId===activeId&&browseRoute===activeRouteId;
  if($("activeCourseBadge"))$("activeCourseBadge").textContent=(tournamentCourseIsConfirmed()&&browsingActive)?"TOURNAMENT COURSE":"BROWSING ONLY";
- if($("courseHeroImage")){ $("courseHeroImage").src=c.image; $("courseHeroImage").alt=`${c.name} course`; }
+ const courseImage=$("courseHeroImage");
+ if(courseImage){
+   courseImage.style.display=c.image?"":"none";
+   if(c.image)courseImage.src=c.image;
+   else courseImage.removeAttribute("src");
+   courseImage.alt=`${c.name} course`;
+ }
  const overlay=document.querySelector("#courseView .course-overlay"); if(overlay)overlay.style.display=c.bakedText?"none":"block";
  if($("courseNameDisplay"))$("courseNameDisplay").textContent=c.name;
  if($("courseRouteDisplay"))$("courseRouteDisplay").textContent=`${c.location} • ${r.label}${tournamentCourseIsConfirmed()&&browsingActive?" • Active tournament course":" • Course library preview"}`;
