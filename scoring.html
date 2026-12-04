@@ -350,6 +350,11 @@ label small{display:block;color:var(--muted);margin-bottom:5px}
 .qr-wrap{display:flex;justify-content:center;align-items:center;min-height:220px;margin-top:10px}.qr-wrap img{width:200px;height:200px;border-radius:12px;border:10px solid white;box-shadow:0 8px 24px rgba(0,0,0,.12)}
 .trophy-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:12px}
 .trophy-card{border:1px solid #e6d28e;background:linear-gradient(180deg,#fffdf4,#fff);border-radius:14px;padding:14px}
+.trophy-champion{display:flex;gap:12px;align-items:center}
+.trophy-emblem{flex:0 0 58px;position:relative;padding:8px 5px 6px;border-radius:12px;border:1px solid #d5a72c;background:#0d2b3f;text-align:center}
+.trophy-emblem img{display:block;width:100%;height:auto}
+.trophy-emblem span{display:block;font-size:19px;line-height:1.2}
+.trophy-winner{margin-top:6px}
 .trophy-card .cup{font-size:28px}.trophy-card h3{margin:5px 0 3px}
 .reaction-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .reaction-btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 8px;font-size:12px}
@@ -4178,14 +4183,14 @@ function applySelectedCourseToPars(){
  if($("teamBuildSummary"))$("teamBuildSummary").insertAdjacentHTML("beforeend",`<div style="margin-top:6px"><strong>${c.name}</strong> • ${r.label} • Par ${r.par.reduce((a,b)=>a+b,0)} • ${(c.tees||[]).map(t=>`${t.label} ${r[t.key].reduce((a,b)=>a+b,0).toLocaleString()} yds`).join(" • ")}</div>`);
 }
 
-function activeTeamCount(){
+function activeTeamCount(state=draftState,event=tournament){
  // The November shamble is always two teams, even if legacy tournament settings retain nine.
- if(draftState?.playFormat==="shamble_points")return 2;
- const n=Number(tournament?.team_count||6);
+ if(state?.playFormat==="shamble_points")return 2;
+ const n=Number(event?.team_count||6);
  return Math.max(2,Math.min(9,Number.isInteger(n)?n:6));
 }
-function currentPars(){
- const raw=tournament?.hole_pars;
+function currentPars(event=tournament){
+ const raw=event?.hole_pars;
  let a=Array.isArray(raw)?raw:null;
  if(!a&&typeof raw==="string"){try{a=JSON.parse(raw)}catch(e){}}
  return Array.from({length:18},(_,i)=>[3,4,5].includes(Number(a?.[i]))?Number(a[i]):DEFAULT_PARS[i]);
@@ -4231,8 +4236,8 @@ function renderPointsExtras(){
 }
 
 function pointScaleText(){if(typeof isShamblePoints==="function"&&isShamblePoints())return "5–4–3–2–1–0";return Array.from({length:teams.length},(_,i)=>teams.length-i).join("–")}
-function normalPoints(values){
- const n=teams.length, out=Array(n).fill(null);
+function normalPoints(values,n=teams.length){
+ const out=Array(n).fill(null);
  const entered=values.map((v,i)=>({v,i})).filter(x=>Number.isFinite(x.v)).sort((a,b)=>a.v-b.v);
  let p=0;
  while(p<entered.length){
@@ -4242,13 +4247,16 @@ function normalPoints(values){
  }
  return out;
 }
-function validTeamScore(score){return score!==null&&score!==undefined&&typeof score!=="boolean"&&String(score).trim()!==""&&Number.isSafeInteger(Number(score))&&Number(score)>=1&&Number(score)<=(isSplitPair()?40:20)}
+function validTeamScore(score,splitPair=isSplitPair()){return score!==null&&score!==undefined&&typeof score!=="boolean"&&String(score).trim()!==""&&Number.isSafeInteger(Number(score))&&Number(score)>=1&&Number(score)<=(splitPair?40:20)}
 function pointsForHole(h){
  if(h===null||h===undefined||typeof h==="boolean"||String(h).trim()===""||!Number.isInteger(Number(h))||Number(h)<1||Number(h)>18)return Array(teams.length).fill(null);
  h=Number(h);
  if(typeof isShamblePoints==="function"&&isShamblePoints())return shambleSummary().holes[h-1].map(x=>x.entered?x.points:null);
+ return teamPointsForHole(h,teams,scores,tournament);
+}
+function teamPointsForHole(h,teams,scores,tournament,splitPair=isSplitPair()){
  // Split-Pair combines two valid pair scores; all displays use the same validation.
- const vals=teams.map((_,i)=>{const r=scores.find(x=>Number(x.team_index)===i&&Number(x.hole)===h&&validTeamScore(x.score));return r?Number(r.score):NaN});
+ const vals=teams.map((_,i)=>{const r=scores.find(x=>Number(x.team_index)===i&&Number(x.hole)===h&&validTeamScore(x.score,splitPair));return r?Number(r.score):NaN});
  const n=teams.length;
  if(!n)return [];
  if(vals.filter(Number.isFinite).length<n)return Array(n).fill(null);
@@ -4259,13 +4267,16 @@ function pointsForHole(h){
    vals.forEach((v,i)=>{if(Number.isFinite(v)&&out[i]===null)out[i]=0});
    return out;
  }
- return normalPoints(vals);
+ return normalPoints(vals,n);
 }
-function finalCargoBonus(){const raw=tournament?.final_cargo_points;const n=Number(raw);return raw===null||raw===undefined||typeof raw==="boolean"||String(raw).trim()===""||!Number.isSafeInteger(n)||n<0?6:n}
-function isFinalCargoTeam(i){const raw=tournament?.final_cargo_team;return raw!==null&&raw!==undefined&&typeof raw!=="boolean"&&String(raw).trim()!==""&&Number.isInteger(Number(raw))&&Number(raw)>=0&&Number(raw)<teams.length&&Number(raw)===i}
+function finalCargoBonus(tournamentState=tournament){const raw=tournamentState?.final_cargo_points;const n=Number(raw);return raw===null||raw===undefined||typeof raw==="boolean"||String(raw).trim()===""||!Number.isSafeInteger(n)||n<0?6:n}
+function isFinalCargoTeam(i,tournamentState=tournament,teamCount=teams.length){const raw=tournamentState?.final_cargo_team;return raw!==null&&raw!==undefined&&typeof raw!=="boolean"&&String(raw).trim()!==""&&Number.isInteger(Number(raw))&&Number(raw)>=0&&Number(raw)<teamCount&&Number(raw)===i}
 function totals(){
  if(typeof isShamblePoints==="function"&&isShamblePoints())return shambleSummary().totals;
- return teams.map((_,i)=>{let pts=0,thru=0;for(let h=1;h<=18;h++){const p=pointsForHole(h)[i];if(p!=null)pts+=p;const r=scores.find(x=>Number(x.team_index)===i&&Number(x.hole)===h&&validTeamScore(x.score));if(r)thru=Math.max(thru,h)}if(isFinalCargoTeam(i))pts+=finalCargoBonus();return{team:i,pts,thru}})
+ return teamStrokeTotals(teams,scores,tournament);
+}
+function teamStrokeTotals(teams,scores,tournament,splitPair=isSplitPair()){
+ return teams.map((_,i)=>{let pts=0,thru=0;for(let h=1;h<=18;h++){const p=teamPointsForHole(h,teams,scores,tournament,splitPair)[i];if(p!=null)pts+=p;const r=scores.find(x=>Number(x.team_index)===i&&Number(x.hole)===h&&validTeamScore(x.score,splitPair));if(r)thru=Math.max(thru,h)}if(isFinalCargoTeam(i,tournament,teams.length))pts+=finalCargoBonus(tournament);return{team:i,pts,thru}})
 }
 function renderLiveHoleScores(){
  if(tournamentIsComplete()){$("liveHoleScores").replaceChildren();return;}
@@ -4462,20 +4473,66 @@ async function loadWeather(){
 function completedArchiveRows(){
  return (tournamentArchives||[]).filter(a=>["complete","archived"].includes(String(a?.tournament?.status||"").toLowerCase()));
 }
-function archivedWinner(a){
- const ds=a?.draft_state||{},t=a?.tournament||{};
- const idx=Number(t.winner_team??t.final_winner_team??ds.winnerTeam);
- if(Number.isInteger(idx)&&idx>=0)return {idx,name:ds?.teams?.[idx]?.name||`Team ${idx+1}`};
- return null;
+function completedTrophyWinners(event,state,teamScores,individualScores){
+ const count=activeTeamCount(state,event);
+ const eventTeams=Array.from({length:count},(_,i)=>state?.teams?.[i]||{});
+ let standings;
+ if(state?.playFormat==="shamble_points"){
+   const individualGator=event.id.startsWith("event-");
+   const gatorHole=individualGator&&!event.gator_revealed?null:event.gator_hole;
+   standings=globalThis.EllenGShamblePoints.summarize({...state,teams:eventTeams},individualScores,currentPars(event),gatorHole,individualGator).totals;
+ }else standings=teamStrokeTotals(eventTeams,teamScores,event,state?.playFormat==="split_pair");
+ if(!standings.some(team=>team.thru>0||team.pts>0))return [];
+ const points=team=>team.rankPoints??team.pts;
+ const top=Math.max(...standings.map(points));
+ return standings.filter(team=>Math.abs(points(team)-top)<1e-9).map(({team})=>({
+   name:eventTeams[team]?.name||`Team ${team+1}`,
+   captain:String(eventTeams[team]?.captain||"").trim()
+ }));
 }
-function renderTrophyRoom(){
- const root=$("trophyRoom");if(!root)return;const rows=completedArchiveRows();
- if(!rows.length){
-   root.innerHTML='<button type="button" class="secondary">Tournament History</button>';
-   root.querySelector("button").addEventListener("click",()=>showView("history"));
-   return;
+
+async function loadTrophyResult(ref){
+ const [{data:event,error:eventError},{data:draft,error:draftError}]=await Promise.all([
+   db.from("elleng_tournaments").select("*").eq("id",ref.tournament_id).single(),
+   db.from("elleng_drafts").select("state").eq("id",ref.draft_id).single()
+ ]);
+ if(eventError)throw eventError;
+ if(draftError)throw draftError;
+ if(event.draft_id!==ref.draft_id||!["complete","completed","archived"].includes(String(event.status).toLowerCase()))return null;
+ const shamble=draft.state?.playFormat==="shamble_points";
+ let teamScores=[],individualScores=[];
+ if(shamble)individualScores=await globalThis.EllenGShamblePoints.fetchScores(db,event.id);
+ else{
+   const {data,error}=await db.from("elleng_team_scores").select("team_index,hole,score").eq("tournament_id",event.id);
+   if(error)throw error;
+   teamScores=data||[];
  }
- root.innerHTML=rows.map(a=>{const w=archivedWinner(a);return `<div class="trophy-card"><div class="cup">🏆</div><h3>${esc(a.name||"EllenG Cup")}</h3><div class="status">${esc(a.tournament_date||String(a.archived_at||"").slice(0,10))}</div><div style="margin-top:10px;font-weight:900">${w?esc(w.name):"Completed Tournament"}</div></div>`}).join("");
+ return {...ref,winners:completedTrophyWinners(event,draft.state,teamScores,individualScores)};
+}
+
+let trophyRoomRequest=null;
+async function renderTrophyRoom(refresh=false){
+ const root=$("trophyRoom"),sessionUser=user;
+ if(!root||!sessionUser)return;
+ const key=`${TOURNAMENT_ID}:${tournament?.status||""}`;
+ if(trophyRoomRequest?.user===sessionUser&&trophyRoomRequest.key===key&&(!refresh||trophyRoomRequest.pending))return;
+ const request={user:sessionUser,key,pending:true};
+ trophyRoomRequest=request;
+ if(!root.querySelector(".trophy-card"))root.textContent="Loading completed tournaments…";
+ try{
+   const events=await completedTournamentRefs();
+   const results=await Promise.allSettled(events.map(loadTrophyResult));
+   if(trophyRoomRequest!==request||user!==sessionUser)return;
+   const cards=results.filter(result=>result.status==="fulfilled"&&result.value).map(({value:event})=>{
+     const winners=event.winners.map(w=>`<div class="trophy-winner"><strong>${esc(w.name)}</strong><div class="status">${w.captain?`Captain ${esc(w.captain)}`:"Captain not recorded"}</div></div>`).join("");
+     return `<div class="trophy-card trophy-champion"><div class="trophy-emblem" aria-label="Gator trophy" role="img"><img src="gator.png" alt=""><span aria-hidden="true">🏆</span></div><div><h3>${esc(event.name||"EllenG Cup")}</h3><div class="status">${esc(formatTournamentDate(event.event_date))}</div>${winners||'<div class="status">Winning team unavailable</div>'}</div></div>`;
+   }).join("");
+   const hadError=results.some(result=>result.status==="rejected");
+   root.innerHTML=cards+(!cards&&!hadError?'<div class="note">No completed tournaments yet.</div>':"")+(hadError?'<div class="note">Some results could not be loaded.</div>':"")+'<button type="button" class="secondary">Tournament History</button>';
+   root.querySelector("button").addEventListener("click",()=>showView("history"));
+ }catch(e){
+   if(trophyRoomRequest===request&&user===sessionUser)root.textContent="Trophy Room unavailable. Reopen Clubhouse to retry.";
+ }finally{request.pending=false;}
 }
 function renderSeasonStandings(){
  const root=$("seasonStandings");if(!root)return;
@@ -4494,7 +4551,8 @@ function renderRivalryWatch(){
  el.innerHTML=`<div class="wow-main">${esc(teams[c.a.team]?.name||`Team ${c.a.team+1}`)} vs ${esc(teams[c.b.team]?.name||`Team ${c.b.team+1}`)}</div><div class="wow-sub">${c.diff===0?"Dead even":`${fmt(c.diff)} points apart`} • The closest rivalry on the board right now.</div>`;
 }
 function renderClubhouse(){
- renderRivalryWatch();renderSeasonStandings();renderTrophyRoom();
+ renderRivalryWatch();renderSeasonStandings();
+ if(!$("clubhouseView")?.classList.contains("hidden"))void renderTrophyRoom();
 }
 function renderTournamentAwards(){
  const root=$("tournamentAwards");if(!root)return;const front=bestByRel(1,9),back=bestByRel(10,18);let birds=null,eagles=null;teams.forEach((_,ti)=>{const s=teamRoundStats(ti);if(!birds||s.birdies>birds.value)birds={ti,value:s.birdies};if(!eagles||s.eagles>eagles.value)eagles={ti,value:s.eagles}});
@@ -6956,6 +7014,7 @@ function showView(name){
  document.querySelectorAll(".view").forEach(v=>v.classList.add("hidden"));
  target.classList.remove("hidden");
  if(name==="history")renderCompletedTournamentHistory();
+ if(name==="clubhouse")void renderTrophyRoom(true);
  if(name==="rankings")renderRankingsDirectory();
  if(name==="trash")loadTrashTalk().then(renderTrashTalk).catch(e=>console.warn("Trash Talk refresh skipped",e));
  window.scrollTo({top:0,behavior:"smooth"});
