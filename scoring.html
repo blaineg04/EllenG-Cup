@@ -4304,7 +4304,18 @@ function latestTournamentMoment(){
  return `${teams[ev.ti]?.name||`Team ${ev.ti+1}`} • Hole ${ev.h} • ${ev.g.rel} ${ev.g.label||''} • ${ev.score} stroke${ev.score===1?'':'s'}`;
 }
 function renderBroadcast(){
- const ov=$("broadcastOverlay");if(!ov)return;const arr=projectedTotals();const official=totals().sort((a,b)=>(b.rankPoints??b.pts)-(a.rankPoints??a.pts)||b.thru-a.thru||a.team-b.team),leader=official[0],hasLeader=leader&&leader.pts>0;
+ if(!$("broadcastOverlay"))return;
+ if(!tournament||tournamentIsComplete()){
+   $("broadcastTicker").textContent="No active tournament";
+   $("broadcastStandings").textContent="Standings will appear when the next tournament opens.";
+   $("broadcastLeader").textContent="—";
+   $("broadcastLeaderSub").textContent="No official Cup points yet";
+   $("broadcastCourse").textContent="—";
+   $("broadcastHoles").textContent="0 / 18";
+   $("broadcastSpecial").textContent="—";
+   return;
+ }
+ const arr=projectedTotals();const official=totals().sort((a,b)=>(b.rankPoints??b.pts)-(a.rankPoints??a.pts)||b.thru-a.thru||a.team-b.team),leader=official[0],hasLeader=leader&&leader.pts>0;
  $("broadcastTicker").textContent=latestTournamentMoment();
  $("broadcastStandings").innerHTML=arr.map((x,n)=>`<div class="broadcast-row"><div class="b-rank">${n+1}</div><div><strong><span class="mini-team-dot" style="background:${teamAccent(x.team)}"></span>${esc(teams[x.team]?.name||`Team ${x.team+1}`)}</strong><div style="opacity:.65;font-size:12px">${x.provisionalHoles?'Pending • no points yet':'Official posted holes'}</div></div><div class="b-pts">${x.uneven?`${x.average.toFixed(2)} avg`:`${x.projected.toFixed(x.projected%1?1:0)} pts`}</div><div class="b-thru">${x.thru?`Thru ${x.thru}`:'—'}</div></div>`).join('')||'<div style="opacity:.75">Waiting for scores…</div>';
  $("broadcastLeader").textContent=hasLeader?(teams[leader.team]?.name||'—'):'—';$("broadcastLeaderSub").textContent=hasLeader?`${leader.pts.toFixed(leader.pts%1?1:0)} official Cup pts • Thru ${leader.thru||0}`:'No official Cup points yet';
