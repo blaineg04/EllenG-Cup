@@ -2770,6 +2770,40 @@ body:not(.player-simple-home) #playerExtrasToggleCard{display:none!important}
 .golfer-hole-scorecard .digital-scorecard{width:100%;margin-bottom:12px;font-size:12px}
 .golfer-hole-scorecard .digital-scorecard :is(th,td){padding:5px 3px;white-space:normal}
 </style>
+<style>
+.history-results{display:grid;gap:12px;min-width:0}
+.history-back{margin-bottom:12px}
+.history-event-hero,.history-champion{display:flex;align-items:center;gap:14px;padding:15px;border-radius:13px}
+.history-event-hero{background:linear-gradient(135deg,#103b32,#092435);color:#fff;border-bottom:3px solid #d5a72c}
+.history-event-hero img{width:clamp(42px,13vw,64px);height:auto;flex:none}
+.history-event-hero h3{margin:2px 0 4px;color:#fff;font:700 clamp(24px,6vw,38px)/1.12 Georgia,serif}
+.history-event-hero p,.history-champion p{margin:0}
+.history-event-hero p:not(.history-kicker){font-size:.82rem;color:#e5eee9}
+.history-kicker{font-size:.67rem;font-weight:900;letter-spacing:.13em;color:#80601a}
+.history-event-hero .history-kicker{color:#f3cf6b}
+.history-champion{align-items:flex-start;background:#fff6dc;border:1px solid #e8ce80}
+.history-champion>span{font-size:26px}
+.history-champion strong{display:block;font-size:1.14rem}
+.history-champion small,.history-leaderboard small,.history-event-list small{display:block;font-weight:400;color:#536570}
+.history-leaderboard,.history-disclosure{border:1px solid #d4ddd8;border-radius:12px;background:#fff;overflow:hidden}
+.history-leaderboard h4{margin:0;padding:11px 12px;background:#e9f1ec;color:#163d32}
+.history-leaderboard table{width:100%;border-collapse:collapse}
+.history-leaderboard th,.history-leaderboard td{padding:9px 8px;text-align:left}
+.history-leaderboard thead th{font-size:.75rem;color:#4f626a;background:#f6f8f7}
+.history-leaderboard tbody tr{border-top:1px solid #e6eae8}
+.history-leaderboard .history-winner-row{background:#f1f6ef}
+.history-leaderboard td:nth-child(n+3){text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.history-leaderboard thead th:nth-child(n+3){text-align:right}
+.history-scorecards,.history-event-list{display:grid;gap:8px}
+.history-disclosure>summary{cursor:pointer;padding:12px;font-weight:800;background:#f4f7f5}
+.history-disclosure-body{padding:0 12px 10px;overflow:auto}
+.history-records{padding-left:20px;margin:10px 0}
+.history-records li{margin:4px 0}
+.history-event-list{padding:0;list-style:none}
+.history-event-list a{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px;border:1px solid #d4ddd8;border-radius:12px;background:#fff;color:#123747;text-decoration:none}
+.history-event-list img{background:#102f3b;border-radius:8px;padding:4px}
+.history-event-link{font-size:.8rem;font-weight:800;color:#1f5b47}
+</style>
 <style id="v2752-broadcast-gator-header">
 /* v2.7.52 — BROADCAST ONLY: add EllenG gator mark to the broadcast header. */
 .broadcast-overlay .broadcast-brand-lockup{display:flex;align-items:center;gap:10px;min-width:0}
@@ -6934,13 +6968,38 @@ function completedTournamentMarkup(){
      ${playerRows?" · "+esc(golferName(row.golfer_index)):row.pair_index!=null?" · Pair "+esc(Number(row.pair_index)+1):""}
      · ${esc(row.score)} strokes</li>`).join("");
  }
- return `<h3>${esc(draftState?.tournamentName||tournament?.name||"EllenG Cup")}</h3>
-   <p>${esc(formatTournamentDate(draftState?.tournamentDate))}</p>
-   <ol>${standings.map(row=>`<li>${esc(teams[row.team]?.name||"Team")} · ${esc(row.pts)} points</li>`).join("")}</ol>
-   <details><summary>Teams and players</summary>${teams.map(team=>`<h4>${esc(team.name)}</h4><ul>${team.roster.map(name=>`<li>${esc(name)}</li>`).join("")}</ul>`).join("")}</details>
-   <details><summary>Individual scores</summary>${scorecards||`<ul>${scoreList(playerScores,true)}</ul>`}</details>
-   <details><summary>Team scores</summary><ul>${scoreList(scores,false)}</ul></details>
-   <details><summary>Pair scores</summary><ul>${scoreList(pairScores,false)}</ul></details>`;
+
+ const name=draftState?.tournamentName||tournament?.name||"EllenG Cup";
+ const date=formatTournamentDate(draftState?.tournamentDate);
+ const course=tournamentCourseIsConfirmed()?activeCourse().name:"";
+ const metric=row=>row.rankPoints??row.pts;
+ const winner=standings[0];
+ const champions=winner&&standings.some(row=>row.thru>0||row.pts>0)
+   ?standings.filter(row=>Math.abs(metric(row)-metric(winner))<1e-9):[];
+ const adjusted=standings.some(row=>row.uneven);
+ const standingRows=standings.map((row,index)=>{
+   const place=standings.findIndex(other=>Math.abs(metric(other)-metric(row))<1e-9)+1;
+   const tied=standings.some((other,i)=>i!==index&&Math.abs(metric(other)-metric(row))<1e-9);
+   const team=teams[row.team];
+   const captain=String(team?.captain||"").trim();
+   return `<tr${champions.includes(row)?' class="history-winner-row"':""}><td>${tied?"T":""}${place}</td><th scope="row">${esc(team?.name||`Team ${row.team+1}`)}${captain?`<small>Captain ${esc(captain)}</small>`:""}</th><td>${fmt(row.pts)}</td>${adjusted?`<td>${fmt(metric(row))}</td>`:""}</tr>`;
+ }).join("");
+ const section=(title,body)=>`<details class="history-disclosure"><summary>${title}</summary><div class="history-disclosure-body">${body}</div></details>`;
+ const list=(rows,playerRows)=>rows.length?`<ul class="history-records">${scoreList(rows,playerRows)}</ul>`:'<p class="status">No scores recorded.</p>';
+ return `<article class="history-results">
+   <header class="history-event-hero">
+     <img src="gator.png" alt="" width="64">
+     <div><p class="history-kicker">FINAL RESULTS</p><h3>${esc(name)}</h3><p>${esc(date)}${course?` · ${esc(course)}`:""}</p></div>
+   </header>
+   ${champions.length?`<div class="history-champion"><span aria-hidden="true">🏆</span><div><p class="history-kicker">${champions.length===1?"CUP CHAMPION":"CO-CHAMPIONS"}</p>${champions.map(row=>{const team=teams[row.team];return `<div><strong>${esc(team?.name||`Team ${row.team+1}`)}</strong>${team?.captain?`<small>Captain ${esc(team.captain)}</small>`:""}</div>`;}).join("")}</div></div>`:""}
+   <div class="history-leaderboard"><h4>Final leaderboard</h4><table aria-label="Final leaderboard"><thead><tr><th scope="col">Pos</th><th scope="col">Team</th><th scope="col">Cup pts</th>${adjusted?'<th scope="col">Adj. pts</th>':""}</tr></thead><tbody>${standingRows}</tbody></table></div>
+   <div class="history-scorecards">
+   ${section("Teams and players",teams.map(team=>`<h4>${esc(team.name)}</h4><ul class="history-records">${team.roster.map(name=>`<li>${esc(name)}</li>`).join("")}</ul>`).join(""))}
+   ${section("Individual scorecards",scorecards||list(playerScores,true))}
+   ${section("Team scores",list(scores,false))}
+   ${section("Pair scores",list(pairScores,false))}
+   </div>
+ </article>`;
 }
 
 async function completedTournamentRefs(){
@@ -6954,7 +7013,7 @@ async function completedTournamentRefs(){
 
 function openLoadedTournamentHistory(root,id){
  if(id!==TOURNAMENT_ID||!tournamentIsComplete())return false;
- root.innerHTML='<button type="button" class="secondary">← All tournaments</button>'+completedTournamentMarkup();
+ root.innerHTML='<button type="button" class="secondary history-back">← All tournaments</button>'+completedTournamentMarkup();
  root.querySelector("button").addEventListener("click",renderCompletedTournamentHistory);
  return true;
 }
@@ -6964,7 +7023,7 @@ async function renderCompletedTournamentHistory(){
  root.textContent="Loading tournament history…";
  try{
    const events=await completedTournamentRefs();
-   root.innerHTML=events.length?`<ul>${events.map(event=>`<li><a data-history-id="${esc(event.tournament_id)}" href="./scoring.html?history=${encodeURIComponent(event.tournament_id)}">${esc(event.name)} · ${esc(formatTournamentDate(event.event_date))}</a></li>`).join("")}</ul>`:
+   root.innerHTML=events.length?`<ul class="history-event-list">${events.map(event=>`<li><a data-history-id="${esc(event.tournament_id)}" href="./scoring.html?history=${encodeURIComponent(event.tournament_id)}"><img src="gator.png" alt="" width="48"><span><strong>${esc(event.name||"EllenG Cup")}</strong><small>${esc(formatTournamentDate(event.event_date))}</small></span><span class="history-event-link">Results <span aria-hidden="true">›</span></span></a></li>`).join("")}</ul>`:
      '<div class="note">No completed tournaments yet.</div>';
    for(const link of root.querySelectorAll("[data-history-id]")){
      link.addEventListener("click",click=>{
