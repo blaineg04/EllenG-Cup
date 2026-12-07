@@ -4044,8 +4044,8 @@ let archivedLegacyHistoryRef=null;
 let tournament=null, scores=[], playerScores=[], pairScores=[], trashMessages=[], playerAccounts=[], publicRoster=[], publicRosterUnavailable=false, teams=Array.from({length:6},(_,i)=>({name:`Team ${i+1}`})), draftState=null, draftUpdatedAt=null, user=null, captainTeam=null, isCommissioner=false, currentGolferIndex=null, currentUsername="", mustChangePassword=false, hole=1;
 let scoreSaveBusy=false, lastSuccessfulSyncAt=null;
 let tournamentArchives=[], trashReactions=[];
-let rsvps=[], groupAssignments=[], lastAlertLeader=null, lastAlertGatorComplete=false, lastAlertCargo=null;
-let lastBigMomentLeader=null,lastBigMomentGator=false,lastBigMomentCargo=null,bigMomentTimer=null;
+let rsvps=[], groupAssignments=[], lastAlertLeader=null, alertLeadTournament=null, lastAlertGatorComplete=false, lastAlertCargo=null;
+let lastBigMomentGator=false,lastBigMomentCargo=null,bigMomentTimer=null;
 let selectedPlayerProfileIndex=null;
 const $=id=>document.getElementById(id);
 function setSyncStatus(kind="saved",label="Synced"){
@@ -6284,10 +6284,19 @@ function pushInAppAlert(title,sub=""){
  const root=$("inAppAlertStack");if(!root)return;const el=document.createElement("div");el.className="app-alert";el.innerHTML=`<strong>${esc(title)}</strong>${sub?`<span>${esc(sub)}</span>`:""}`;root.prepend(el);setTimeout(()=>el.remove(),5500);
 }
 function checkLiveAlerts(){
- const ranking=totals().sort((a,b)=>(b.rankPoints??b.pts)-(a.rankPoints??a.pts)||a.team-b.team),leader=ranking[0];
- const leaderKey=leader&&leader.pts>0?`${leader.team}:${leader.pts}`:null;
- if(lastAlertLeader&&leaderKey&&leaderKey!==lastAlertLeader)pushInAppAlert(`${teams[leader.team]?.name||`Team ${leader.team+1}`} takes the lead`,`${fmt(leader.pts)} Cup points`);
- lastAlertLeader=leaderKey||lastAlertLeader;
+ if(alertLeadTournament!==TOURNAMENT_ID){
+   alertLeadTournament=TOURNAMENT_ID;
+   lastAlertLeader=null;
+ }
+ if(tournamentIsComplete())return;
+ const leader=leaderSnapshot();
+ if(!leader)lastAlertLeader=null;
+ else if(!leader.tied){
+   if(lastAlertLeader!==null&&leader.team!==lastAlertLeader){
+     pushInAppAlert(`${teams[leader.team]?.name||`Team ${leader.team+1}`} takes the lead`,`${fmt(leader.pts)} ${leader.uneven?"average Cup points":"Cup points"}`);
+   }
+   lastAlertLeader=leader.team;
+ }
  const gh=Number(tournament?.gator_hole)||0,gComplete=usesIndividualGator()?!!shambleSummary().gatorResult:!!(tournament?.gator_revealed&&gh&&teams.every((_,ti)=>scores.some(x=>Number(x.team_index)===ti&&Number(x.hole)===gh&&x.score!=null)));
  if(gComplete&&!lastAlertGatorComplete)pushInAppAlert("🐊 Gator Hole complete",`Hole ${gh} points are official`);
  lastAlertGatorComplete=gComplete;
@@ -6377,12 +6386,7 @@ function showBigMoment(icon,kicker,title,sub=""){
  overlay.onclick=()=>overlay.classList.add("hidden");
 }
 function checkBigMoments(){
- const ranking=totals().sort((a,b)=>(b.rankPoints??b.pts)-(a.rankPoints??a.pts)||a.team-b.team),leader=ranking[0],leaderKey=leader&&leader.pts>0?`${leader.team}:${leader.pts}`:null;
- if(lastBigMomentLeader&&leaderKey&&leaderKey!==lastBigMomentLeader){
-   const t=teams[leader.team]?.name||`Team ${leader.team+1}`;
-   showBigMoment("🏆","NEW LEADER",`${t} TAKES THE LEAD`,`${fmt(leader.pts)} Cup points`);
- }
- lastBigMomentLeader=leaderKey||lastBigMomentLeader;
+ if(tournamentIsComplete())return;
  const gh=Number(tournament?.gator_hole)||0;
  const gatorResult=usesIndividualGator()?shambleSummary().gatorResult:null;
  const gComplete=usesIndividualGator()?!!gatorResult:!!(tournament?.gator_revealed&&gh&&teams.length&&teams.every((_,ti)=>scores.some(x=>Number(x.team_index)===ti&&Number(x.hole)===gh&&x.score!=null)));
