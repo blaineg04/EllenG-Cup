@@ -5127,7 +5127,8 @@ function playerBandLabel(g){
  return ["A","B","C","D"].includes(b)?b:"—";
 }
 function directoryBandLabel(player){
- return ["A","B","C","D"].includes(player?.rankBand)?player.rankBand:"—";
+ const band=player&&Object.hasOwn(player,"rankBand")?player.rankBand:player?.legacyRankBand;
+ return ["A","B","C","D"].includes(band)?band:"—";
 }
 function publicPlayerBandLabel(g,index){
  const name=String(g?.name||"").trim().toLowerCase();
@@ -5170,7 +5171,8 @@ function renderPlayersDirectory(){
  const rosterWarning=publicRosterUnavailable?'<div class="note" role="status">Registered account directory is temporarily unavailable. Tournament golfers are still shown below.</div>':"";
  const golfers=(Array.isArray(draftState.golfers)?draftState.golfers:[]).map((g,i)=>({...(g||{}),index:i,name:(g?.name||"").trim()})).filter(g=>g.name);
  // Keep all named golfers visible, including those excluded from this tournament.
- const inactiveAccounts=publicRoster.filter(a=>a.directoryOnly||(!a.participating&&!golfers.some(g=>g.index===(Number.isInteger(a.golferIndex)?a.golferIndex:a.accountIndex))));
+ const tournamentNames=new Set(golfers.map(g=>g.name.toLowerCase()));
+ const inactiveAccounts=publicRoster.filter(a=>!tournamentNames.has(a.displayName.trim().toLowerCase()));
  const playing=$("playerDirectoryPlaying");
  if(playing)playing.textContent=completed?"No active tournament":`Playing in this tournament: ${golfers.filter(g=>g.participating!==false).length}`;
  const total=$("playerDirectoryTotal");
@@ -5187,13 +5189,14 @@ function renderRankingsDirectory(){
  const root=$("rankingsDirectory");if(!root||!draftState)return;
  const q=($("rankingsSearch")?.value||"").trim().toLowerCase();
  const golfers=(Array.isArray(draftState.golfers)?draftState.golfers:[]).map((g,i)=>{const name=String(g?.name||"").trim();const ti=golferTeamIndex(i);return {...(g||{}),index:i,name,band:publicPlayerBandLabel(g,i),teamName:ti==null?"Available / Unassigned":(draftState?.teams?.[ti]?.name||`Team ${ti+1}`)}}).filter(g=>g.name);
- const draftNames=new Map(golfers.map(g=>[g.name.toLowerCase(),g]));
+ const visibleNames=new Set(golfers.map(g=>g.name.toLowerCase()));
  for(const player of publicRoster){
   const name=player.displayName.trim();
   if(!name)continue;
-  if(!draftNames.has(name.toLowerCase())&&player.directoryOnly){
-   golfers.push({name,band:directoryBandLabel(player),teamName:"Available / Unassigned"});
-  }
+  const key=name.toLowerCase();
+  if(visibleNames.has(key))continue;
+  visibleNames.add(key);
+  golfers.push({name,band:directoryBandLabel(player),teamName:"Available / Unassigned"});
  }
  const matchingGolfers=golfers.filter(g=>!q||g.name.toLowerCase().includes(q)||g.teamName.toLowerCase().includes(q)||g.band.toLowerCase().includes(q));
  if(!matchingGolfers.length){root.innerHTML='<div class="note" style="margin-top:12px">No matching players found.</div>';return}
