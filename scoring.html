@@ -3804,6 +3804,10 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
   </div>
   <div class="row commissioner-actions" style="margin-top:12px"><button id="saveAdmin" class="primary save-wide">Save Tournament Controls</button><button id="reloadAdmin" class="secondary">Reload Current Data</button></div>
   <div id="adminMsg" class="status" style="margin-top:9px"></div>
+  <div id="archivedTournamentControls" class="note" hidden>
+    <p>This tournament is in History. Create a new tournament to start with a fresh roster and scores.</p>
+    <button id="createNextTournamentShortcut" type="button" class="primary">Create New Tournament</button>
+  </div>
 </div>
 
 <div id="adminTeams" class="card admin-card">
@@ -3829,11 +3833,11 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
   <div id="directoryLoginReceipt" class="status" role="status"></div>
   <div id="directoryGolferList" class="note" style="margin-top:10px" aria-live="polite"></div>
   <div class="note" style="margin-top:12px">
-    <strong>Future event registration (separate from completed tournaments)</strong>
+    <strong>Create New Tournament</strong>
     <div class="row" style="margin-top:8px">
       <input id="futureEventTitle" maxlength="120" placeholder="Future event name" aria-label="Future event name">
       <input id="futureEventDate" type="date" aria-label="Future event date">
-      <button id="createFutureEventBtn" type="button" class="secondary">Create future event</button>
+      <button id="createFutureEventBtn" type="button" class="primary">Create Tournament</button>
     </div>
     <label><input type="checkbox" id="futureEventRivalry" checked> Keep Team Carl and Team Jarad</label>
     <label id="rivalryFirstTeamLabel"><small>First pick if teams are even</small><select id="rivalryFirstTeam"><option value="1">Team Jarad</option><option value="0">Team Carl</option></select></label>
@@ -3881,14 +3885,9 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
 </div>
 
 <div id="adminNewTournament" class="card admin-card" style="border:2px solid #d8b14a">
-  <div class="admin-section-title"><span class="step">6</span><div><h2>Quarterly Tournament Reset</h2><div class="section-sub">Archive the current event, clear live scoring, and prepare the app for the next EllenG Cup.</div></div></div>
-  <div class="note" style="margin-top:12px"><strong>Archive & Start New</strong> keeps your golfer list, handicaps, team count, hole pars and captain login accounts, but clears scores, team assignments, draft picks, captain names, captain team assignments, Gator Hole and Final Cargo Shot. Team names stay in place and can be renamed afterward.</div>
-  <div class="admin-grid" style="margin-top:12px">
-    <label><small>New tournament name</small><input id="newTournamentName" value="EllenG Cup" placeholder="EllenG Cup"></label>
-    <label><small>New tournament date</small><input id="newTournamentDate" type="date"></label>
-  </div>
-  <div class="row commissioner-actions" style="margin-top:12px">
-    <button id="archiveStartNew" class="danger save-wide" type="button">Archive Current & Start New Tournament</button>
+  <div class="admin-section-title"><span class="step">6</span><div><h2>New Tournament</h2><div class="section-sub">Create a separate event with a fresh scorecard and roster.</div></div></div>
+<div class="row commissioner-actions" style="margin-top:12px">
+    <button id="archiveStartNew" class="primary save-wide" type="button">Open New Tournament Form</button>
     <button id="resetCurrentLeader" class="secondary" type="button">Reset Current Leader</button><button id="resetScoringOnly" class="secondary" type="button">Clear Scores Only</button>
   </div>
   <div id="newTournamentMsg" class="status" style="margin-top:9px"></div>
@@ -6169,6 +6168,11 @@ async function resetGolferPin(i){
  function renderAdmin(){
  if(!isCommissioner){$("adminTab").classList.add("hidden");return;}
  $("adminTab").classList.remove("hidden"); ensureDraftShape();
+ const completed=tournamentIsComplete();
+ $("saveAdmin").disabled=completed;
+ $("resetCurrentLeader").disabled=completed;
+ $("resetScoringOnly").disabled=completed;
+ $("archivedTournamentControls").hidden=!completed;
  if($("courseSelect"))$("courseSelect").value=""; if($("courseRouteSelect")){const c=activeCourse();$("courseRouteSelect").innerHTML=Object.entries(c.routes).map(([id,r])=>`<option value="${id}">${r.label}</option>`).join("");$("courseRouteSelect").value=activeCourseRouteId();}
  $("statusSelect").value=tournament.status; if($("playFormatSelect"))$("playFormatSelect").value=""; if($("teamSizeSelect"))$("teamSizeSelect").value=""; if($("golferCountSelect"))$("golferCountSelect").value=""; if($("teamCountSelect"))$("teamCountSelect").value="";
  const gh=Number(tournament.gator_hole)||0; if($("gatorSide"))$("gatorSide").value="";
@@ -6184,7 +6188,7 @@ async function resetGolferPin(i){
  const gc=draftGolferCount(),tc=activeTeamCount(),size=draftTeamSize(),base=Math.floor(gc/tc),extra=gc%tc;
  if($("teamBuildSummary"))$("teamBuildSummary").innerHTML=extra===0?`<strong>${gc} golfers → ${tc} teams of ${size}.</strong>`:`<strong>${gc} golfers → ${tc} teams using a ${size}-man format.</strong> ${extra} team${extra===1?"":"s"} will have ${base+1} golfers; the other ${tc-extra} will have ${base}.`;
  if($("tournamentDateInput"))$("tournamentDateInput").value=draftState?.tournamentDate||"";
- if($("newTournamentName")&&!$("newTournamentName").dataset.touched){$("newTournamentName").value=tournament?.name||draftState?.tournamentName||"EllenG Cup";$("newTournamentName").dataset.touched="1"}
+
  renderTeamEditor(); renderPlayerEditor();
  refreshWithdrawalChoices(); refreshRestoreChoices();
 }
@@ -6253,34 +6257,6 @@ async function resetAllRsvps(){
    if(msg)msg.textContent="All RSVPs have been reset. Players can submit a new response.";
  }catch(e){if(msg)msg.textContent=e?.message||"Unable to reset RSVPs."}
 }
-async function archiveAndStartNew(){
- if(!isCommissioner)return;
- if(isShamblePoints()){const msg=$("newTournamentMsg");if(msg)msg.textContent="Archive/reset is disabled for this format to protect individual score history. Keep the completed event intact until its individual-score archive is verified.";return}
- const name=($("newTournamentName")?.value||"EllenG Cup").trim()||"EllenG Cup";
- const date=$("newTournamentDate")?.value||null;
- const first=confirm("Archive the current tournament and start a new quarterly event? Current scores and rosters will be saved in the archive first. Captain logins will be kept for the next event.");
- if(!first)return;
- const second=confirm("This will clear live scores, draft picks, golfer-to-team assignments, the Gator Hole and Final Cargo Shot. Captain login accounts will be kept, but captain names, emails and team assignments will be cleared. Continue?");
- if(!second)return;
- const msg=$("newTournamentMsg"); if(msg)msg.textContent="Archiving current tournament…";
- try{
-  const {data:drow,error:de}=await db.from("elleng_drafts").select("*").eq("id",DRAFT_ID).single(); if(de)throw de;
-  const archivePayload={owner_id:user.id,tournament_id:TOURNAMENT_ID,draft_id:DRAFT_ID,name:tournament?.name||drow?.tournament_name||"EllenG Cup",tournament_date:drow?.tournament_date||null,tournament:tournament||{},draft_state:drow?.state||draftState||{},scores:scores||[]};
-  const {error:ae}=await db.from("elleng_tournament_archives").insert(archivePayload); if(ae)throw ae;
-  if(msg)msg.textContent="Archive saved. Resetting tournament…";
-  if(msg)msg.textContent="Archive saved. Resetting teams, captains and tournament data…";
-  const {error:playerResetError}=await db.from("elleng_player_hole_scores").delete().eq("tournament_id",TOURNAMENT_ID);
-  if(playerResetError)throw playerResetError;
-  const {error:pairResetError}=await db.from("elleng_pair_hole_scores").delete().eq("tournament_id",TOURNAMENT_ID);
-  if(pairResetError)throw pairResetError;
-  const {data:resetData,error:resetError}=await db.functions.invoke("captain-admin",{body:{action:"reset_tournament",draft_id:DRAFT_ID,tournament_id:TOURNAMENT_ID,tournament_name:name,tournament_date:date}});
-  if(resetError)throw resetError;
-  if(resetData?.error)throw new Error(resetData.error);
-  await loadBase(); await loadScores(); renderAll();
-  if(msg)msg.textContent="New tournament is ready. Scores, picks, golfer team assignments, captain names, captain team assignments, Gator Hole and Final Cargo Shot were reset. Captain login accounts were kept.";
- }catch(e){console.error(e);if(msg)msg.textContent=e?.message||"Unable to start the new tournament."}
-}
-
 function formatTournamentDate(v){
  if(!v)return "";const d=new Date(`${v}T12:00:00`);return Number.isNaN(d.getTime())?String(v):d.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric",year:"numeric"});
 }
@@ -7296,7 +7272,7 @@ $("playFormatSelect").addEventListener("change",previewTeamBuild);
 $("pointsGolferCount").addEventListener("input",previewTeamBuild);
 
 $("saveAdmin").addEventListener("click",async()=>{
- if(!isCommissioner)return;
+ if(!isCommissioner||tournamentIsComplete())return;
  $("adminMsg").textContent="Saving…";
  try{
   const oldCount=activeTeamCount();
@@ -7891,7 +7867,13 @@ setInterval(async()=>{
  try{await loadTrashTalk();renderTrashTalk()}catch(e){console.error("Trash Talk refresh failed",e)}
 },12000);
 $("clearTrashTalk").addEventListener("click",clearTrashTalkFeed);
-$("archiveStartNew").addEventListener("click",archiveAndStartNew);
+function openNewTournamentForm(){
+ const title=$("futureEventTitle");
+ title.scrollIntoView({behavior:"smooth",block:"center"});
+ title.focus({preventScroll:true});
+}
+$("archiveStartNew").addEventListener("click",openNewTournamentForm);
+$("createNextTournamentShortcut").addEventListener("click",openNewTournamentForm);
 $("resetCurrentLeader").addEventListener("click",()=>{
  if(!isCommissioner)return;
  const leader=totals().sort((a,b)=>(b.rankPoints??b.pts)-(a.rankPoints??a.pts)||b.thru-a.thru||a.team-b.team)[0];
