@@ -70,7 +70,9 @@ Deno.serve(async (request) => {
     const rankedPlayers = players.map(player => {
       const account = legacyAccounts.find(account => account.golfer_index != null && Number(account.golfer_index) === player.accountIndex);
       const profile = account && rankedProfiles.get(account.user_id);
-      return profile ? {...player,rankBand:rankFor(profile)} : player;
+      const golfer = player.golferIndex == null ? null : golfers[player.golferIndex];
+      const savedBand = golfer?.self_ranked === true && ['A','B','C','D'].includes(golfer.band) ? golfer.band : null;
+      return profile ? {...player,rankBand:rankFor(profile)} : {...player,legacyRankBand:savedBand};
     });
     const legacyNames = new Set(golfers.map(golfer => String(golfer?.name || '').trim().toLowerCase()));
     const unassigned = (directory || []).filter(entry => entry.player_user_id
