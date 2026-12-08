@@ -3156,6 +3156,12 @@ body .history-event-hero p:not(.history-kicker){color:#e5eee9!important}
 body .history-event-hero .history-kicker{color:#f3cf6b!important}
 body .history-leaderboard tbody th{color:#123747!important}
 </style>
+<style id="extras-clubhouse-display-fix">
+body.extras-not-live #extrasView #tournamentExtrasContent .badge{font-size:0!important}
+body.extras-not-live #extrasView #tournamentExtrasContent .badge::after{content:"WAITING";font-size:10px}
+body:not(.login-mode) #app > #clubhouseView:not(.hidden){min-height:0!important;overflow-y:auto!important;padding-bottom:24px!important}
+body #clubhouseView > .card{flex-shrink:0!important}
+</style>
 </head>
 <body class="login-mode">
 <script>if(new URLSearchParams(location.search).get("history"))document.body.classList.add("history-route-pending");</script>
@@ -3606,6 +3612,10 @@ body .history-leaderboard tbody th{color:#123747!important}
   <div class="status" style="color:rgba(255,255,255,.88)">History, season standings, rivalries, check-in and bragging rights.</div>
 </div>
 
+<div class="card">
+  <div class="row between"><div><div class="premium-label">LEGACY</div><h2 style="margin:3px 0 0">EllenG Trophy Room</h2><div class="status">Past champions and completed tournaments live here.</div></div><span class="badge">HISTORY</span></div>
+  <div id="trophyRoom" class="trophy-grid"></div>
+</div>
 <div class="card clubhouse-weather-card">
   <div class="row between">
     <div>
@@ -3652,10 +3662,6 @@ body .history-leaderboard tbody th{color:#123747!important}
   <div id="seasonStandings" class="leader" style="margin-top:12px"></div>
 </div>
 
-<div class="card">
-  <div class="row between"><div><div class="premium-label">LEGACY</div><h2 style="margin:3px 0 0">EllenG Trophy Room</h2><div class="status">Past champions and completed tournaments live here.</div></div><span class="badge">HISTORY</span></div>
-  <div id="trophyRoom" class="trophy-grid"></div>
-</div>
 </section>
 
 <section id="progressView" class="view hidden">
@@ -4278,7 +4284,7 @@ function renderPointsEntry(){
  document.querySelectorAll(".points-player-input:not([disabled])").forEach(el=>el.addEventListener("change",()=>savePlayerShambleScore(Number(el.dataset.team),Number(el.dataset.golfer),el.value)));
 }
 function renderPointsExtras(){
- if(tournamentIsComplete())return;
+ if(String(tournament?.status||"").toLowerCase()!=="live")return;
  const x=shambleSummary(),set=(id,value)=>{const el=$(id);if(el)el.textContent=value;};
  set("homeHolesComplete",x.completeHoles+" / 18");set("broadcastHoles",x.completeHoles+" / 18");set("homeSpecialText",`Gator Hole: ${tournament?.gator_revealed?"Hole "+tournament.gator_hole+".":"Secret until the Commissioner reveals it."} ${usesIndividualGator()?"Once every golfer on both teams finishes the Gator Hole, the lowest score earns a bonus equal to its regular Cup points. Golfers tied for the lowest score split one bonus, with each share counting toward that golfer’s team.":"The winning team earns 10 bonus points; tied teams split the bonus equally."}`);
  set("broadcastSpecial","18-hole shamble • Every golfer counts");
@@ -6596,6 +6602,8 @@ function renderEmptyTournamentExtras(){
 
 function renderAll(){
  const completed=tournamentIsComplete();
+ const extrasLive=String(tournament?.status||"").toLowerCase()==="live";
+ document.body.classList.toggle("extras-not-live",!extrasLive);
  document.body.classList.toggle("completed-tournament",completed);
  $("sharePostRoundRecap").disabled=completed;
  $("generateWinnerGraphic").disabled=completed;
@@ -6648,7 +6656,7 @@ function renderAll(){
  safeFeatureRender("Commissioner Control Room",renderCommissionerControlRoom);
 
  // OPTIONAL EXPERIENCE FEATURES: no feature is allowed to interrupt core scoring.
- if(completed){
+ if(!extrasLive){
   renderEmptyTournamentExtras();
  }else{
   const holeSelect=$("matchupHoleSelect");
