@@ -3311,7 +3311,7 @@ body #clubhouseView > .card{flex-shrink:0!important}
     <div><div class="premium-label">NEXT EVENT</div><h2 id="nextEventName" style="margin:3px 0 0">EllenG Cup</h2><div id="nextEventCourse" class="status">Course TBD</div></div>
     <span id="nextEventCountdown" class="countdown-badge">DATE TBD</span>
   </div>
-  <div id="nextEventDate" class="countdown-date"></div><div id="nextEventDiagnostic" class="status">Lookup not yet executed</div>
+  <div id="nextEventDate" class="countdown-date"></div>
 </div>
 
 <div id="inAppAlertStack" class="alert-stack"></div>
@@ -6852,15 +6852,32 @@ $("independentProfileSignOut").addEventListener("click",async()=>{
 });
 let upcomingEventAnnouncement=null;
 async function currentTournamentScope(){
+ const sessionUser=user;
+ if(!sessionUser)return null;
  const {data,error}=await db.rpc("elleng_current_tournament");
- const diagnostic=$("nextEventDiagnostic");
- if(diagnostic)diagnostic.textContent=error?"Lookup error: "+(error.code||"request failed"):data?.scoring_id?"Lookup returned event • "+(data.event_date||"date missing"):Array.isArray(data)?"Lookup returned array ("+data.length+")":"Lookup returned no event";
- if(error)throw error;
- upcomingEventAnnouncement=data?.scoring_id?{date:data.event_date,title:data.title}:null;
- const scope=data?.scoring_id;
+ if(user!==sessionUser)return null;
+ let event=data;
+ if(!event?.scoring_id){
+   // Existing authenticated read policies permit discovery without granting roster or scoring rights.
+   const {data:legacy,error:legacyError}=await db.from("elleng_drafts").select("owner_id").eq("id",LEGACY_DRAFT_ID).single();
+   if(legacyError)throw legacyError;
+   const {data:rows,error:rowsError}=await db.from("elleng_tournaments").select("id,draft_id,status").in("status",["setup","live"]).like("id","event-%");
+   if(rowsError)throw rowsError;
+   const ids=(rows||[]).filter(row=>row.id===row.draft_id&&/^event-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(row.id)).map(row=>row.id);
+   if(ids.length){
+     const {data:drafts,error:draftsError}=await db.from("elleng_drafts").select("id,tournament_date,tournament_name").eq("owner_id",legacy.owner_id).in("id",ids).order("tournament_date",{ascending:true,nullsFirst:false});
+     if(draftsError)throw draftsError;
+     const eligible=(drafts||[]).filter(d=>rows.some(row=>row.id===d.id&&row.status==="live")||d.tournament_date>=new Date().toISOString().slice(0,10));
+     const selected=eligible.find(d=>rows.some(row=>row.id===d.id&&row.status==="live"))||eligible[0];
+     if(selected)event={scoring_id:selected.id,event_date:selected.tournament_date,title:selected.tournament_name};
+   }
+   if(!event?.scoring_id&&error)throw error;
+ }
+ if(user!==sessionUser)return null;
+ upcomingEventAnnouncement=event?.scoring_id?{date:event.event_date,title:event.title}:null;
+ const scope=event?.scoring_id;
  if(scope==null)return null;
- if(typeof scope!=="string"||!/^event-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(scope))
-   throw new Error("Invalid current tournament ID.");
+ if(typeof scope!=="string"||!/^event-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(scope))throw new Error("Invalid current tournament ID.");
  return scope;
 }
 async function selectCurrentTournament(scope){
