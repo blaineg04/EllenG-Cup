@@ -6857,6 +6857,7 @@ async function selectCurrentTournament(scope){
 }
 async function enterApp(){
 const signedInUser=user;
+ let startupStage='Account initialization';
 document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobileNavVisible(false);
  
  $("loginMsg").textContent="Signed in — loading tournament…";
@@ -6866,7 +6867,8 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
   DRAFT_ID=LEGACY_DRAFT_ID;
   archivedLegacyHistoryRef=null;
   const scopeRequest=requestedHistoryId?null:currentTournamentScope().then(scope=>({scope}),error=>({error}));
-  await Promise.all([loadBase(),loadOwnHandicapProfile()]);
+  startupStage="Account and legacy tournament";
+    await Promise.all([loadBase(),loadOwnHandicapProfile()]);
   if(user!==signedInUser)return;
   if(tournamentIsComplete()){
     archivedLegacyHistoryRef={
@@ -6887,10 +6889,12 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
     const {scope,error}=await scopeRequest;
     if(user!==signedInUser)return;
     if(error)throw error;
+    startupStage="Upcoming tournament";
     await selectCurrentTournament(scope);
   }
   if(user!==signedInUser)return;
-  await Promise.all([
+  startupStage="Tournament data";
+    await Promise.all([
     loadPublicRoster(),
     loadScores(),
     loadTournamentArchives(),
@@ -6911,9 +6915,11 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
     $("passwordChangeCard").classList.add("hidden");
     $("app").classList.remove("hidden");$("app").style.display="";
     setMobileNavVisible(true);
+    startupStage="Screen rendering";
     renderAll();
     // Keep Home ready underneath, then show the signed-in destination hub.
     forceSignedInHome();
+    startupStage="Live subscription";
     subscribeLive();
     setSyncStatus("saved","Synced");
     if($("hubSignedInAs"))$("hubSignedInAs").textContent=`Signed in as ${visibleLogin()}`;
@@ -6923,7 +6929,9 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
   }
  }catch(e){
   if(user!==signedInUser)return;
-  console.error("Tournament load failed:",e);
+  console.error("Tournament load failed:",startupStage,e);
+  const startupMessage=$("appStartup")?.querySelector("[role=status]");
+  if(startupMessage)startupMessage.textContent="Could not load: "+startupStage+". Please retry.";
   $("loginMsg").textContent="Signed in, but tournament data could not load: "+(e?.message||String(e));
   throw e;
  }
