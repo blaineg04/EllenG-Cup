@@ -3311,7 +3311,7 @@ body #clubhouseView > .card{flex-shrink:0!important}
     <div><div class="premium-label">NEXT EVENT</div><h2 id="nextEventName" style="margin:3px 0 0">EllenG Cup</h2><div id="nextEventCourse" class="status">Course TBD</div></div>
     <span id="nextEventCountdown" class="countdown-badge">DATE TBD</span>
   </div>
-  <div id="nextEventDate" class="countdown-date"></div>
+  <div id="nextEventDate" class="countdown-date"></div><div id="nextEventDiagnostic" class="status">Lookup not yet executed</div>
 </div>
 
 <div id="inAppAlertStack" class="alert-stack"></div>
@@ -6851,6 +6851,8 @@ $("independentProfileSignOut").addEventListener("click",async()=>{
 let upcomingEventAnnouncement=null;
 async function currentTournamentScope(){
  const {data,error}=await db.rpc("elleng_current_tournament");
+ const diagnostic=$("nextEventDiagnostic");
+ if(diagnostic)diagnostic.textContent=error?"Lookup error: "+(error.code||"request failed"):data?.scoring_id?"Lookup returned event • "+(data.event_date||"date missing"):Array.isArray(data)?"Lookup returned array ("+data.length+")":"Lookup returned no event";
  if(error)throw error;
  upcomingEventAnnouncement=data?.scoring_id?{date:data.event_date,title:data.title}:null;
  const scope=data?.scoring_id;
