@@ -6730,7 +6730,12 @@ async function syncLive(){
   await Promise.all(refreshTasks);
   setSyncStatus("saved","Synced");
   const adminOpen=isCommissioner&&document.querySelector('.tab.active')?.dataset.view==='admin';
-  if(!adminOpen)renderAll();
+  if(!adminOpen){
+   const sessionUser=user;
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    if(user===sessionUser&&!document.hidden&&!(isCommissioner&&document.querySelector(".tab.active")?.dataset.view==="admin"))renderAll();
+   }));
+  }
  }catch(e){console.error("Live data sync failed:",e);setSyncStatus("error","Sync issue")}
  finally{
   syncBusy=false;
@@ -7095,11 +7100,17 @@ function showView(name){
  document.querySelectorAll(".view").forEach(v=>v.classList.add("hidden"));
  target.classList.remove("hidden");
  if(name==="history")renderCompletedTournamentHistory();
- if(name==="clubhouse")void renderTrophyRoom(true);
+ if(name==="clubhouse"){
+  const sessionUser=user;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   if(user===sessionUser&&!target.classList.contains("hidden"))void renderTrophyRoom(true);
+  }));
+ }
  if(name==="rivalry"){ $("rivalryDraftStatus").textContent="";void refreshRivalryDraft(); }
  if(name==="rankings")renderRankingsDirectory();
  if(name==="trash")loadTrashTalk().then(renderTrashTalk).catch(e=>console.warn("Trash Talk refresh skipped",e));
- window.scrollTo({top:0,behavior:"smooth"});
+ window.scrollTo({top:0,behavior:"instant"});
+ target.scrollTop=0;
 }
 $("loginBtn").addEventListener("click",async()=>{
  if($("loginBtn").disabled)return;
