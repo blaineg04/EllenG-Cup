@@ -3157,8 +3157,6 @@ body .history-event-hero .history-kicker{color:#f3cf6b!important}
 body .history-leaderboard tbody th{color:#123747!important}
 </style>
 <style id="extras-clubhouse-display-fix">
-body.extras-not-live #extrasView #tournamentExtrasContent .badge{font-size:0!important}
-body.extras-not-live #extrasView #tournamentExtrasContent .badge::after{content:"WAITING";font-size:10px}
 body:not(.login-mode) #app > #clubhouseView:not(.hidden){min-height:0!important;overflow-y:auto!important;padding-bottom:24px!important}
 body #clubhouseView > .card{flex-shrink:0!important}
 </style>
@@ -3425,7 +3423,7 @@ body #clubhouseView > .card{flex-shrink:0!important}
     <div id="extrasNoActiveTournament" class="card">
       <h3>No active tournament</h3>
       <p>Live stats will appear in the next tournament.</p>
-      <button id="extrasTournamentHistory" class="secondary" type="button">Tournament History</button>
+
     </div>
     <div id="extrasMenuGrid" aria-label="Tournament extras"></div>
     <div class="extras-scroll">
@@ -6604,6 +6602,10 @@ function renderAll(){
  const completed=tournamentIsComplete();
  const extrasLive=String(tournament?.status||"").toLowerCase()==="live";
  document.body.classList.toggle("extras-not-live",!extrasLive);
+ for(const badge of document.querySelectorAll("#tournamentExtrasContent .card > .row .badge")){
+  if(!extrasLive){if(!badge.hasAttribute("data-live-label"))badge.dataset.liveLabel=badge.textContent;badge.textContent="WAITING";}
+  else if(badge.hasAttribute("data-live-label")){badge.textContent=badge.dataset.liveLabel;delete badge.dataset.liveLabel;}
+ }
  document.body.classList.toggle("completed-tournament",completed);
  $("sharePostRoundRecap").disabled=completed;
  $("generateWinnerGraphic").disabled=completed;
@@ -7172,7 +7174,7 @@ function initTournamentExtrasScreen(){
  showExtrasDashboard();
 }
 initTournamentExtrasScreen();
-$("extrasTournamentHistory").addEventListener("click",()=>showView("history"));
+
 if($("playerExtrasToggle"))$("playerExtrasToggle").addEventListener("click",()=>{const v=$("extrasView");if(v?._resetExtrasDetail)v._resetExtrasDetail();showView("extras")});
 if($("extrasBackButton"))$("extrasBackButton").addEventListener("click",()=>{const v=$("extrasView");if(v?._resetExtrasDetail)v._resetExtrasDetail()});
 if($("closeTournamentExtras"))$("closeTournamentExtras").addEventListener("click",()=>{const v=$("extrasView");if(v?._resetExtrasDetail)v._resetExtrasDetail();showView("home")});
