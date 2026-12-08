@@ -203,6 +203,16 @@ Deno.serve(async(req:Request)=>{
       return json({ok:true,message:"Player login link removed. The Auth user account was not deleted."});
     }
 
+    if(draftId!=="elleng-cup"||golfer.directoryId)
+      return json({error:"Use the golfer’s permanent directory login."},409);
+    const createMissing=action==="create_missing_login";
+    if(createMissing){
+      const {data:existing,error:existingError}=await admin.from("elleng_player_accounts")
+        .select("user_id").eq("draft_id",draftId).eq("golfer_index",golferIndex).maybeSingle();
+      if(existingError)throw existingError;
+      if(existing?.user_id)return json({error:"Golfer already has a login."},409);
+    }
+
     const username=clean(body?.username);
     const password=String(body?.password||"");
     if(username.length<2) return json({error:"Username must be at least 2 letters or numbers."},400);
@@ -220,6 +230,7 @@ Deno.serve(async(req:Request)=>{
       if(data.users.length<1000) break;
     }
     if(authUser){
+      if(createMissing)return json({error:"That login already exists. Use the existing account."},409);
       const {data,error}=await admin.auth.admin.updateUserById(authUser.id,{password,email_confirm:true});
       if(error) throw error;
       authUser=data.user;
@@ -229,8 +240,21 @@ Deno.serve(async(req:Request)=>{
       authUser=data.user;
     }
 
-    const {error:upsertError}=await admin.from("elleng_player_accounts").upsert({draft_id:draftId,golfer_index:golferIndex,user_id:authUser.id,email,username,must_change_password:true,updated_at:new Date().toISOString()},{onConflict:"draft_id,golfer_index"});
-    if(upsertError) throw upsertError;
+    const account={draft_id:draftId,golfer_index:golferIndex,user_id:authUser.id,email,username,must_change_password:true,updated_at:new Date().toISOString()};
+    if(createMissing){
+      const {data:filled,error:fillError}=await admin.from("elleng_player_accounts").update(account)
+        .eq("draft_id",draftId).eq("golfer_index",golferIndex).is("user_id",null).select("golfer_index").maybeSingle();
+      const insertError=!fillError&&!filled?(await admin.from("elleng_player_accounts").insert(account)).error:null;
+      if(fillError||insertError){
+        // Only this request's new Auth user can reach this branch.
+        await admin.auth.admin.deleteUser(authUser.id);
+        throw fillError||insertError;
+      }
+    }else{
+      const {error:upsertError}=await admin.from("elleng_player_accounts")
+        .upsert(account,{onConflict:"draft_id,golfer_index"});
+      if(upsertError) throw upsertError;
+    }
     return json({ok:true,username,user_id:authUser.id,golfer_name:String(golfer.name||""),must_change_password:true,message:"Player login is ready."});
   }catch(e){
     console.error(e);
