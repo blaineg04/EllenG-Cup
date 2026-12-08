@@ -6866,7 +6866,9 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
   TOURNAMENT_ID=LEGACY_TOURNAMENT_ID;
   DRAFT_ID=LEGACY_DRAFT_ID;
   archivedLegacyHistoryRef=null;
-  const scopeRequest=requestedHistoryId?null:currentTournamentScope().then(scope=>({scope}),error=>({error}));
+  startupStage="Upcoming tournament lookup";
+  const scope=requestedHistoryId?null:await currentTournamentScope();
+  if(user!==signedInUser)return;
   startupStage="Account and legacy tournament";
     await Promise.all([loadBase(),loadOwnHandicapProfile()]);
   if(user!==signedInUser)return;
@@ -6886,9 +6888,8 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
       await openReadOnlyHistory(requestedHistoryId);
       return;
     }
-    const {scope,error}=await scopeRequest;
+    // The current scope was resolved before loading the legacy account context.
     if(user!==signedInUser)return;
-    if(error)throw error;
     startupStage="Upcoming tournament";
     await selectCurrentTournament(scope);
   }
