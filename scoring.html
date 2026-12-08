@@ -6683,10 +6683,14 @@ async function syncLive(){
   const scope=await currentTournamentScope();
   if(scope&&scope!==TOURNAMENT_ID){location.reload();return;}
   const tournamentSource="elleng_tournaments";
-  const {data:t,error:te}=await db.from(tournamentSource).select("*").eq("id",TOURNAMENT_ID).single();
+  const sessionUser=user, scopeId=TOURNAMENT_ID, draftId=DRAFT_ID;
+  const [{data:t,error:te},{data:d}]=await Promise.all([
+   db.from(tournamentSource).select("*").eq("id",scopeId).single(),
+   db.from("elleng_drafts").select("state,updated_at,tournament_name,tournament_date").eq("id",draftId).single()
+  ]);
+  if(user!==sessionUser||TOURNAMENT_ID!==scopeId||DRAFT_ID!==draftId)return;
   if(te)throw te;
   tournament=t;
-  const {data:d}=await db.from("elleng_drafts").select("state,updated_at,tournament_name,tournament_date").eq("id",DRAFT_ID).single();
   if(d?.state){
    draftState=structuredClone(d.state);
    draftState.tournamentDate=draftState?.tournamentDate||d.tournament_date||null;
