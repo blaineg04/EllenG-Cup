@@ -6283,6 +6283,15 @@ function formatTournamentDate(v){
  if(!v)return "";const d=new Date(`${v}T12:00:00`);return Number.isNaN(d.getTime())?String(v):d.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric",year:"numeric"});
 }
 function renderNextEvent(){
+ if(tournamentIsComplete()&&user&&upcomingEventAnnouncement?.date){
+ const {date,title}=upcomingEventAnnouncement;
+ $("nextEventName").textContent=title||"EllenG Cup";
+ $("nextEventCourse").textContent="Course TBD";
+ $("nextEventDate").textContent=formatTournamentDate(date);
+ const days=Math.ceil((new Date(`${date}T08:00:00`)-new Date())/86400000);
+ $("nextEventCountdown").textContent=days>1?`${days} DAYS`:days===1?"TOMORROW":days===0?"TODAY":"EVENT PASSED";
+ return;
+ }
  if(tournamentIsComplete()){
    for(const [id,value] of Object.entries({
      nextEventName:"No active tournament",nextEventCourse:"Course TBD",
@@ -6839,9 +6848,11 @@ $("independentProfileSignOut").addEventListener("click",async()=>{
  if(error){$("independentProfileStatus").textContent="Unable to sign out. Try again.";return;}
  user=null;$("independentProfileCard").classList.add("hidden");await enterViewer();
 });
+let upcomingEventAnnouncement=null;
 async function currentTournamentScope(){
  const {data,error}=await db.rpc("elleng_current_tournament");
  if(error)throw error;
+ upcomingEventAnnouncement=data?.scoring_id?{date:data.event_date,title:data.title}:null;
  const scope=data?.scoring_id;
  if(scope==null)return null;
  if(typeof scope!=="string"||!/^event-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(scope))
@@ -6866,6 +6877,7 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
   TOURNAMENT_ID=LEGACY_TOURNAMENT_ID;
   DRAFT_ID=LEGACY_DRAFT_ID;
   archivedLegacyHistoryRef=null;
+  upcomingEventAnnouncement=null;
   startupStage="Upcoming tournament lookup";
   const scope=requestedHistoryId?null:await currentTournamentScope();
   if(user!==signedInUser)return;
