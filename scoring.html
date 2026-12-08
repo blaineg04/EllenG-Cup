@@ -6562,6 +6562,7 @@ function renderTopAccountAvatar(){
  const el=$("topAccountAvatar");if(!el)return;
  let g=null;
  if(Number.isInteger(currentGolferIndex))g=draftState?.golfers?.[currentGolferIndex]||null;
+ if(!g&&user&&ownHandicapProfile?.userId===user.id)g=ownHandicapProfile;
  if(!g&&isCommissioner){
    const golfers=Array.isArray(draftState?.golfers)?draftState.golfers:[];
    g=golfers.find(x=>String(x?.name||"").trim().toLowerCase()==="blaine guy")||null;
@@ -6622,7 +6623,8 @@ function renderAll(){
  if(isCommissioner){void refreshGolferDirectory();if(!futureEventInitialLoadDone){futureEventInitialLoadDone=true;void refreshFutureEvents();}}
  if($("tournamentSubtitle"))$("tournamentSubtitle").textContent=`LIVE TOURNAMENT SCORING • 18 HOLES`;
  $("liveBadge").textContent=isCommissioner?"COMMISSIONER":(tournament?.status||"setup").toUpperCase();
- const playerName=currentGolferIndex!=null?String(draftState?.golfers?.[currentGolferIndex]?.name||""):"";
+ const directoryName=ownHandicapProfile?.userId===user?.id?String(ownHandicapProfile?.name||""):"";
+ const playerName=(currentGolferIndex!=null?String(draftState?.golfers?.[currentGolferIndex]?.name||""):"")||directoryName;
  $("roleLabel").textContent=isCommissioner?"Commissioner":captainTeam!=null?`${teams[captainTeam]?.name||`Team ${captainTeam+1}`} Captain`:(playerName||"Player");
  $("userLabel").textContent=user?`${visibleLogin()}${playerName?` • ${playerName}`:" • Login not linked to a golfer yet"}`:"";
  renderTopAccountAvatar();
