@@ -4570,7 +4570,7 @@ async function renderTrophyRoom(refresh=false){
  const root=$("trophyRoom"),sessionUser=user;
  if(!root||!sessionUser)return;
  const key=`${TOURNAMENT_ID}:${tournament?.status||""}`;
- if(trophyRoomRequest?.user===sessionUser&&trophyRoomRequest.key===key&&(!refresh||trophyRoomRequest.pending))return;
+ if(trophyRoomRequest?.user===sessionUser&&trophyRoomRequest.key===key&&(trophyRoomRequest.pending||(!refresh&&trophyRoomRequest.success)||(trophyRoomRequest.success&&Date.now()-trophyRoomRequest.loadedAt<30000)))return;
  const request={user:sessionUser,key,pending:true};
  trophyRoomRequest=request;
  if(!root.querySelector(".trophy-card"))root.textContent="Loading completed tournaments…";
@@ -4583,6 +4583,7 @@ async function renderTrophyRoom(refresh=false){
      return `<div class="trophy-card trophy-champion"><div class="trophy-emblem" aria-label="Gator trophy" role="img"><img src="gator.png" alt=""><span aria-hidden="true">🏆</span></div><div><h3>${esc(event.name||"EllenG Cup")}</h3><div class="status">${esc(formatTournamentDate(event.event_date))}</div>${winners||'<div class="status">Winning team unavailable</div>'}</div></div>`;
    }).join("");
    const hadError=results.some(result=>result.status==="rejected");
+   request.success=!hadError;request.loadedAt=Date.now();
    root.innerHTML=cards+(!cards&&!hadError?'<div class="note">No completed tournaments yet.</div>':"")+(hadError?'<div class="note">Some results could not be loaded.</div>':"")+'<button type="button" class="secondary">Tournament History</button>';
    root.querySelector("button").addEventListener("click",()=>showView("history"));
  }catch(e){
