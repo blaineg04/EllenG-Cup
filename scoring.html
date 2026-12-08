@@ -3144,8 +3144,21 @@ body.my-profile-open #myProfilePhotoCard .self-photo-filename{color:#4b5c66!impo
  body.player-simple-home #homeView .home-hero .status{white-space:normal!important;overflow-wrap:anywhere!important;max-width:100%!important;}
 }
 </style>
+<style id="history-mobile-fix">
+body.history-route-pending #appHub{visibility:hidden!important}
+body.history-route-active{height:auto!important;max-height:none!important;min-height:100dvh!important;overflow-y:auto!important;overflow-x:hidden!important}
+body.history-route-active .wrap{height:auto!important;max-height:none!important;overflow:visible!important;display:block!important}
+body.history-route-active #historyResultPage:not(.hidden){height:auto!important;max-height:none!important;overflow:visible!important;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+body #historyView:not(.hidden){overflow-y:auto!important;overflow-x:hidden!important;min-height:0!important;-webkit-overflow-scrolling:touch;padding-bottom:24px!important}
+body #historyView:not(.hidden)>.card{height:auto!important;max-height:none!important;overflow:visible!important;flex:0 0 auto!important}
+body .history-event-hero h3{color:#fff!important}
+body .history-event-hero p:not(.history-kicker){color:#e5eee9!important}
+body .history-event-hero .history-kicker{color:#f3cf6b!important}
+body .history-leaderboard tbody th{color:#123747!important}
+</style>
 </head>
 <body class="login-mode">
+<script>if(new URLSearchParams(location.search).get("history"))document.body.classList.add("history-route-pending");</script>
 <script>try{if(window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true){document.documentElement.classList.add("installed-app")}}catch(e){}</script>
 <div id="appHub" class="app-hub" aria-busy="true">
   <div class="app-hub-card tour-hub-card">
@@ -7032,6 +7045,8 @@ async function openReadOnlyHistory(id){
  setMobileNavVisible(false);
  setGlobalMenuVisible(false);
  route.classList.remove("hidden");
+ document.body.classList.remove("history-route-pending");
+ document.body.classList.add("history-route-active");
  $("appStartup").classList.add("hidden");
  try{
    const event=(await completedTournamentRefs()).find(row=>row.tournament_id===id);
