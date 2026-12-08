@@ -4773,9 +4773,11 @@ async function loadTournamentArchives(){
 }
 async function loadTrashReactions(){
  if(!user){trashReactions=[];return}
+ const sessionUser=user, scopeId=TOURNAMENT_ID;
  const ids=(trashMessages||[]).map(m=>Number(m.id)).filter(Number.isFinite);
  if(!ids.length){trashReactions=[];return}
  const {data,error}=await db.from("elleng_trash_reactions").select("message_id,user_id,reaction").in("message_id",ids);
+ if(user!==sessionUser||TOURNAMENT_ID!==scopeId)return;
  if(error){console.warn("Reaction load failed",error);trashReactions=[];return}
  trashReactions=data||[];
 }
@@ -4818,7 +4820,9 @@ async function loadGroupAssignments(){
 }
 async function loadTrashTalk(){
  if(!user){trashMessages=[];return}
+ const sessionUser=user, scopeId=TOURNAMENT_ID;
  const {data,error}=await db.from("elleng_trash_talk").select("id,tournament_id,display_name,team_index,message,created_at").eq("tournament_id",TOURNAMENT_ID).order("created_at",{ascending:true}).limit(100);
+ if(user!==sessionUser||TOURNAMENT_ID!==scopeId)return;
  if(error){console.error("Trash Talk load failed",error);return}
  trashMessages=data||[];await loadTrashReactions();
 }
@@ -6876,10 +6880,10 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
     loadScores(),
     loadTournamentArchives(),
     loadRsvps(),
-    loadGroupAssignments(),
-    loadTrashTalk()
+    loadGroupAssignments()
   ]);
   if(user!==signedInUser)return;
+  trashMessages=[];trashReactions=[];
   setSyncStatus("saved","Synced");
   $("loginCard").classList.add("hidden");
   if(mustChangePassword&&!isCommissioner){
@@ -6900,6 +6904,7 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
     if($("hubSignedInAs"))$("hubSignedInAs").textContent=`Signed in as ${visibleLogin()}`;
     openAppHub();
     $("appStartup").classList.add("hidden");
+    void loadTrashTalk().then(()=>{if(user===signedInUser)renderTrashTalk()}).catch(e=>console.warn("Trash Talk startup refresh skipped",e));
   }
  }catch(e){
   if(user!==signedInUser)return;
