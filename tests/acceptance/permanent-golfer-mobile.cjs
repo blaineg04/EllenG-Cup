@@ -36,6 +36,12 @@ async function main() {
     await reserve.getByText('Preview Live Cup',{exact:true}).first().waitFor({state:'visible'});
     await more(reserve,'#moreMyProfileBtn');
     assert.equal(await reserve.locator('#selfBandSelect').inputValue(),'');
+    await reserve.locator('#selfPhotoPreview img[src="/gator.png"]').waitFor({state:'visible'});
+    const legacy=await login('legacy');
+    await more(legacy,'#moreMyProfileBtn');
+    assert.equal(await legacy.locator('#selfBandSelect').inputValue(),'C');
+    assert.ok(await legacy.locator('#saveSelfHandicap').isDisabled());
+    await legacy.locator('#selfPhotoPreview img[src="/gator.png"]').waitFor({state:'visible'});
     await reserve.locator('#selfHandicapInput').fill('24.2');
     await reserve.locator('#saveSelfHandicap').click();
     await reserve.locator('#selfHandicapMsg').getByText(/Saved/).waitFor({state:'attached'});

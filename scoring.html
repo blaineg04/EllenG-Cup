@@ -5639,7 +5639,9 @@ function updateSelfPhotoFileName(){
 function renderSelfProfilePhoto(){
  const preview=$("selfPhotoPreview"),nameEl=$("selfPhotoPlayerName"),btn=$("uploadSelfPhoto"),input=$("selfPhotoFile"),msg=$("selfPhotoMsg");
  if(!preview||!nameEl)return;
- const g=Number.isInteger(currentGolferIndex)?draftState?.golfers?.[currentGolferIndex]:null;
+ const rosterGolfer=Number.isInteger(currentGolferIndex)?draftState?.golfers?.[currentGolferIndex]:null;
+ const profile=ownHandicapProfile?.userId===user?.id?ownHandicapProfile:null;
+ const g=profile||rosterGolfer;
  if(!user||!g){
    preview.textContent="—";
    nameEl.textContent="No linked player profile";
@@ -5647,8 +5649,8 @@ function renderSelfProfilePhoto(){
    if(input)input.disabled=true;
    return;
  }
- if(btn)btn.disabled=false;
- if(input)input.disabled=false;
+ if(btn)btn.disabled=!rosterGolfer;
+ if(input)input.disabled=!rosterGolfer;
  nameEl.textContent=g.name||"My Player Profile";
  // Live data refreshes must not replace a locally selected, unsaved photo.
  if(pendingProfilePhotoUrl&&input?.files?.[0]){
@@ -5658,7 +5660,7 @@ function renderSelfProfilePhoto(){
    if(msg&&!msg.dataset.busy)msg.textContent="Preview only — tap Upload My Photo to save this picture.";
    return;
  }
- const photo=String(g.photo_url||g.photo||"").trim();
+ const photo=String(g.photo_url||rosterGolfer?.photo_url||rosterGolfer?.photo||"").trim();
  if(photo){
    preview.innerHTML=`<img src="${esc(photo)}" alt="${esc(g.name||"Player")}">`;
  }else{
@@ -5686,6 +5688,7 @@ async function uploadMyProfilePhoto(){
    const {data,error}=await db.functions.invoke("player-profile",{body:{action:"update_photo",draft_id:DRAFT_ID,photo_url:photoUrl}});
    if(error)throw error;if(data?.error)throw new Error(data.error);
    if(draftState?.golfers?.[currentGolferIndex])draftState.golfers[currentGolferIndex].photo_url=photoUrl;
+   if(ownHandicapProfile?.userId===user?.id)ownHandicapProfile.photo_url=photoUrl;
    if(input)input.value="";clearPendingProfilePhoto();updateSelfPhotoFileName();
    if(msg)msg.textContent="✓ Your profile photo has been updated.";
    renderSelfProfilePhoto();
@@ -6068,7 +6071,7 @@ function renderSelfHandicap(){
  sel.value=idx==null?"":String(idx);
  const draftGolfer=idx==null?null:golfers[idx];
  const ownProfile=ownHandicapProfile?.userId===user?.id?ownHandicapProfile:null;
- const g=ownProfile?{...draftGolfer,name:ownProfile.name,band:ownProfile.band,hcp:ownProfile.handicap,self_ranked:!!ownProfile.band}:draftGolfer;
+ const g=ownProfile?{...draftGolfer,name:ownProfile.name,band:ownProfile.band,hcp:ownProfile.handicap,photo_url:ownProfile.photo_url||draftGolfer?.photo_url,self_ranked:!!ownProfile.band}:draftGolfer;
  const identity=$("selfPlayerIdentity"), bandSel=$("selfBandSelect"), hcpInput=$("selfHandicapInput"), saveBtn=$("saveSelfHandicap"), scoreBtn=$("saveSelfScore"), clearBtn=$("clearSelfScore");
  if(g){
    const ti=idx==null?null:selfGolferTeamIndex(idx);const teamName=ti==null?"Unassigned":(draftState?.teams?.[ti]?.name||`Team ${ti+1}`);
@@ -6084,7 +6087,9 @@ function renderSelfHandicap(){
    bandSel.value=autoBand||savedBand;
    bandSel.disabled=!!autoBand;
    bandSel.title=autoBand?`Auto-set from handicap ${effectiveHcp}`:(savedBand?"Your saved handicap band.":"Unranked until you enter and save your handicap.");
-   if(saveBtn)saveBtn.disabled=false;
+   hcpInput.disabled=ownProfile?.read_only===true;
+   if(ownProfile?.read_only)bandSel.disabled=true;
+   if(saveBtn)saveBtn.disabled=ownProfile?.read_only===true;
    if(scoreBtn){
      scoreBtn.disabled=ti==null;
      scoreBtn.textContent=ti==null?"Available After Draft":"Save My Score";
@@ -6118,6 +6123,7 @@ async function saveSelfHandicap(){
  const handicap=$("selfHandicapInput").value.trim();
  const exactBand=bandFromHandicapValue(handicap);
  if(!sessionUser||(idx==null&&ownHandicapProfile?.userId!==sessionUser.id)){msg.textContent="Your login is not linked to a golfer profile yet.";return}
+ if(ownHandicapProfile?.userId===sessionUser.id&&ownHandicapProfile.read_only){msg.textContent="Sign in with your linked golfer account to edit your handicap.";return}
  if(handicap!==""&&!exactBand){msg.textContent="Enter a handicap from 0 to 54, or leave it blank.";return}
  if(exactBand){band=exactBand;$("selfBandSelect").value=exactBand;$("selfBandSelect").disabled=true}
  btn.disabled=true;btn.textContent="Saving…";msg.textContent="";setSyncStatus("saving","Saving…");
@@ -6126,7 +6132,7 @@ async function saveSelfHandicap(){
    if(error)throw error;if(data?.error)throw new Error(data.error);
    if(user!==sessionUser)return;
    if(data.directory){
-     ownHandicapProfile={userId:sessionUser.id,id:data.id,name:data.name,band:data.band,handicap:data.handicap};
+     ownHandicapProfile={...ownHandicapProfile,userId:sessionUser.id,id:data.id,name:data.name,band:data.band,handicap:data.handicap};
      await loadPublicRoster();
    }else await loadBase();
    if(user!==sessionUser)return;
@@ -6836,7 +6842,11 @@ let directoryPasswordPending=false;
 async function loadOwnHandicapProfile(){
  const sessionUser=user;
  if(!sessionUser)return;
- const {data,error}=await db.from("elleng_golfer_directory").select("id,name,band,handicap").eq("player_user_id",sessionUser.id).maybeSingle();
+ const rpcResult=await Promise.resolve().then(()=>db.rpc("elleng_my_golfer_profile")).catch(error=>({error}));
+ if(user!==sessionUser)return;
+ const {data,error}=rpcResult.error
+   ?await db.from("elleng_golfer_directory").select("id,name,band,handicap,photo_url").eq("player_user_id",sessionUser.id).maybeSingle()
+   :rpcResult;
  if(error){console.warn("Golfer profile unavailable",error);return;}
  if(user===sessionUser)ownHandicapProfile=data?{...data,userId:sessionUser.id}:null;
 }

@@ -6,7 +6,7 @@ const { resolve, extname } = require('node:path');
 const root = resolve(__dirname,'../..');
 const sdk = readFileSync(require.resolve('@supabase/supabase-js/package.json').replace(/package\.json$/, 'dist/umd/supabase.js'));
 const owner = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-const users = ['commissioner','golfer1','golfer2','reserve'].map((name,i)=>({
+const users = ['commissioner','golfer1','golfer2','reserve','legacy'].map((name,i)=>({
   id:i===0?owner:`11111111-1111-4111-8111-${String(i).padStart(12,'0')}`,
   aud:'authenticated',role:'authenticated',email:name+'@example.test',app_metadata:{},user_metadata:{}
 }));
@@ -69,6 +69,10 @@ function createPreview() {
     if(route==='/auth/v1/user')return json(user||{},user?200:401);
     if(route==='/auth/v1/logout')return json({});
     if(!user)return json({message:'Sign in with a preview account'},401);
+    if(rpc==='elleng_my_golfer_profile'){
+      if(user===users[4])return json({...profiles[44],band:'C',photo_url:'/gator.png',read_only:true});
+      return json(profile?{...profile,photo_url:'/gator.png'}:null);
+    }
     if(rpc==='elleng_tournament_announcements')return json([
       ...events.filter(e=>e.status==='live').map(e=>({title:e.name,event_date:eventDate,scoring_id:e.id,is_live:true})),
       ...future.map(e=>({title:e.title,event_date:e.event_date,scoring_id:null,is_live:false}))
