@@ -5068,16 +5068,20 @@ async function loadBase(){
  });
  isCommissioner=!!user&&d.owner_id===user.id; captainTeam=null;
  if(user){
-  const {data:c,error:ce}=await db.from("elleng_captains").select("team_index,user_id").eq("draft_id",DRAFT_ID);
+  const [{data:c,error:ce},{data:profile,error:profileError},accountResult]=await Promise.all([
+   db.from("elleng_captains").select("team_index,user_id").eq("draft_id",DRAFT_ID),
+   db.functions.invoke("player-profile",{body:{draft_id:DRAFT_ID}}),
+   isCommissioner?db.functions.invoke("player-admin",{body:{action:"list",draft_id:DRAFT_ID}}):Promise.resolve(null)
+  ]);
   if(ce)throw ce;
   const mine=(c||[]).find(x=>x.user_id===user.id); captainTeam=mine?Number(mine.team_index):null;
-  const {data:profile,error:profileError}=await db.functions.invoke("player-profile",{body:{draft_id:DRAFT_ID}});
   if(profileError)throw profileError;if(profile?.error)throw new Error(profile.error);
   currentGolferIndex=profile?.linked?Number(profile.golfer_index):null;currentUsername=profile?.linked?String(profile.username||""):"";mustChangePassword=!!profile?.must_change_password;
   if(isCommissioner){
-    const {data:listData,error:listError}=await db.functions.invoke("player-admin",{body:{action:"list",draft_id:DRAFT_ID}});
+    const {data:listData,error:listError}=accountResult;
     if(listError)throw listError;if(listData?.error)throw new Error(listData.error);playerAccounts=listData?.accounts||[];
-    await ensureAutomaticPlayerAccounts();
+    const linkedIndexes=new Set(playerAccounts.filter(a=>a.user_id).map(a=>Number(a.golfer_index)));
+    if(golfers.some((g,i)=>String(g?.name||"").trim()&&!linkedIndexes.has(i)))await ensureAutomaticPlayerAccounts();
   }else playerAccounts=[];
  }else {currentGolferIndex=null;currentUsername="";mustChangePassword=false;playerAccounts=[];}
 }
