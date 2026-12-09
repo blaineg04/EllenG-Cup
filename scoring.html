@@ -4953,8 +4953,8 @@ async function directoryEditorAction(action,id,fields={}){
 function renderUnassignedDirectoryGolfers(){
  const root=$("directoryGroupAssignments");
  if(!root||!isCommissioner)return;
- const names=new Set(publicRoster.filter(player=>player.directoryOnly).map(p=>p.displayName.trim().toLowerCase()));
- const golfers=directoryEditorRows.filter(g=>names.has(g.name.trim().toLowerCase()));
+ const names=new Set((draftState?.golfers||[]).map(g=>String(g?.name||"").trim().toLowerCase()).filter(Boolean));
+ const golfers=directoryEditorRows.filter(g=>!names.has(g.name.trim().toLowerCase())).sort((a,b)=>a.name.localeCompare(b.name));
  const signature=JSON.stringify(golfers);
  if(signature===directoryEditorSignature)return;
  directoryEditorSignature=signature;
