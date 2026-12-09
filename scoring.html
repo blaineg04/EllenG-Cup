@@ -5171,6 +5171,12 @@ function golferTeamIndex(golferIndex){
 function playerInitials(name){
  return String(name||"?").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"?";
 }
+function rosterProfilePhoto(g){
+ const matches=publicRoster.filter(profile=>g?.directoryId
+   ?profile.directoryId===g.directoryId
+   :profile.displayName.trim().toLowerCase()===String(g?.name||"").trim().toLowerCase());
+ return (matches.length===1&&matches[0].photoUrl)||g?.photo_url||g?.photo||"";
+}
 function publicPlayerAvatar(g,cls="player-photo-thumb"){
  const name=String(g?.name||"Player");
  const photo=String(g?.photo_url||g?.photo||"").trim();
@@ -5193,7 +5199,7 @@ function renderPlayersDirectory(){
  if(total)total.textContent=publicRosterUnavailable?"Total golfers in app: temporarily unavailable":`Total golfers in app: ${golfers.length+inactiveAccounts.length}`;
  const q=($("playerDirectorySearch")?.value||"").trim().toLowerCase();
  const rows=golfers.map(g=>{const ti=completed?null:golferTeamIndex(g.index);const originalTeam=completed?-1:(draftState?.teams||[]).findIndex(t=>(t.roster||[]).some(r=>Number(typeof r==="object"?r?.golferIndex:r)===g.index));const withdrawnTeam=originalTeam>=0?(draftState.teams[originalTeam]?.name||`Team ${originalTeam+1}`):"original team unavailable";return {...g,teamIndex:ti,teamName:completed?"Available / Unassigned":g.withdrawn===true?"Withdrawn — "+withdrawnTeam:g.participating===false?"Not in this tournament":ti==null?"Unassigned":(draftState?.teams?.[ti]?.name||`Team ${ti+1}`)}}).filter(g=>!q||g.name.toLowerCase().includes(q)||g.teamName.toLowerCase().includes(q));
- const rowHtml=g=>{const band=publicPlayerBandLabel(g,g.index);const bandChip=band==="—"?"":`<span class="player-roster-band" title="Handicap band ${esc(band)}">${esc(band)}</span>`;return `<div class="player-row-public player-roster-only" data-player-profile="${g.index}" role="button" tabindex="0" aria-label="View ${esc(g.name)} profile">${publicPlayerAvatar(g)}<div class="player-name-public">${esc(g.name)}<div class="player-team-inline">${esc(g.teamName)}</div></div>${bandChip}<div class="player-open-arrow">›</div></div>`};
+ const rowHtml=g=>{const band=publicPlayerBandLabel(g,g.index);const bandChip=band==="—"?"":`<span class="player-roster-band" title="Handicap band ${esc(band)}">${esc(band)}</span>`;return `<div class="player-row-public player-roster-only" data-player-profile="${g.index}" role="button" tabindex="0" aria-label="View ${esc(g.name)} profile">${publicPlayerAvatar({...g,photo_url:rosterProfilePhoto(g)})}<div class="player-name-public">${esc(g.name)}<div class="player-team-inline">${esc(g.teamName)}</div></div>${bandChip}<div class="player-open-arrow">›</div></div>`};
  if(!rows.length&&!inactiveAccounts.some(a=>!q||String(a.displayName).toLowerCase().includes(q))){root.innerHTML=rosterWarning+'<div class="note">No matching players found.</div>';return}
  const sorted=rows.sort((a,b)=>{const ap=a.name.trim().split(/\s+/),bp=b.name.trim().split(/\s+/);return ap.at(-1).localeCompare(bp.at(-1),undefined,{sensitivity:"base"})||ap.slice(0,-1).join(" ").localeCompare(bp.slice(0,-1).join(" "),undefined,{sensitivity:"base"})||a.index-b.index;});
  root.innerHTML=rosterWarning+`<div class="player-directory-flat">${[...sorted.map(g=>({name:g.name,html:rowHtml(g)})),...inactiveAccounts.filter(a=>!q||String(a.displayName).toLowerCase().includes(q)).map(a=>({name:String(a.displayName),html:`<div class="player-row-public player-roster-only">${publicPlayerAvatar({name:a.displayName,photo_url:a.photoUrl})}<div class="player-name-public">${esc(a.displayName)}<div class="player-team-inline">${completed||a.directoryOnly?"Available / Unassigned":"Not in this tournament"}</div></div>${directoryBandLabel(a)==="—"?"":`<span class="player-roster-band" title="Handicap band ${esc(directoryBandLabel(a))}">${esc(directoryBandLabel(a))}</span>`}</div>`}))].sort((a,b)=>{const ap=a.name.trim().split(/\s+/),bp=b.name.trim().split(/\s+/);return ap.at(-1).localeCompare(bp.at(-1),undefined,{sensitivity:"base"})||ap.slice(0,-1).join(" ").localeCompare(bp.slice(0,-1).join(" "),undefined,{sensitivity:"base"});}).map(r=>r.html).join("")}</div>`;
@@ -6531,7 +6537,7 @@ function renderPlayerProfileCards(){
    const accent=ti==null?"#d5a72c":teamAccent(ti);
    const teamPts=ti==null?0:Number(official?.[ti]?.pts||0);
    const initials=playerInitials(g.name||"?");
-   const photo=String(g.photo_url||g.photo||"").trim();
+   const photo=String(rosterProfilePhoto(g)).trim();
    const avatar=photo?`<img src="${esc(photo)}" alt="${esc(g.name||"Player")}" onerror="this.style.display='none';this.parentElement.textContent='${esc(initials)}'">`:esc(initials);
    const gatorWins=Number(g.gator_wins||0),careerWins=Number(g.career_wins||0),bestFinish=g.best_finish?String(g.best_finish):"—";
    let badges=[];try{badges=completed?[]:playerAchievementBadges(g,gi)||[]}catch(_e){badges=[]}
@@ -6848,7 +6854,11 @@ async function loadOwnHandicapProfile(){
    ?await db.from("elleng_golfer_directory").select("id,name,band,handicap,photo_url").eq("player_user_id",sessionUser.id).maybeSingle()
    :rpcResult;
  if(error){console.warn("Golfer profile unavailable",error);return;}
- if(user===sessionUser)ownHandicapProfile=data?{...data,userId:sessionUser.id}:null;
+ if(user===sessionUser){
+   const photoUrl=data?.photo_url||(data?.storage_photo_path
+     ?db.storage.from("player-photos").getPublicUrl(data.storage_photo_path).data.publicUrl:"");
+   ownHandicapProfile=data?{...data,photo_url:photoUrl,userId:sessionUser.id}:null;
+ }
 }
 let tournamentAnnouncements=[];
 let upcomingEventAnnouncement=null;

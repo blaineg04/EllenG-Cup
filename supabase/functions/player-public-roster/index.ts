@@ -53,8 +53,16 @@ Deno.serve(async (request) => {
     }
     if (!member) return reply(200, { players });
 
-    const { data: directory, error: directoryError } = await admin.from('elleng_golfer_directory')
-      .select('name,photo_url,player_user_id,handicap,band').eq('owner_id', draft.owner_id).order('name').limit(1000);
+    const [{ data: directory, error: directoryError }, { data: storedPhotos }] = await Promise.all([
+      admin.from('elleng_golfer_directory').select('id,name,photo_url,player_user_id,handicap,band')
+        .eq('owner_id', draft.owner_id).order('name').limit(1000),
+      admin.rpc('elleng_stored_profile_photos'),
+    ]);
+    const storedPaths = new Map((storedPhotos || []).map(row => [row.player_user_id, row.object_name]));
+    const profilePhoto = (entry) => {
+      const path = storedPaths.get(entry.player_user_id);
+      return entry.photo_url || (path ? admin.storage.from('player-photos').getPublicUrl(String(path)).data.publicUrl : '');
+    };
     if (directoryError) return reply(200, { players, directoryUnavailable: true });
 
     const linkedIds = new Set(legacyAccounts.map(account => account.user_id));
@@ -72,14 +80,14 @@ Deno.serve(async (request) => {
       const profile = account && rankedProfiles.get(account.user_id);
       const golfer = player.golferIndex == null ? null : golfers[player.golferIndex];
       const savedBand = golfer?.self_ranked === true && ['A','B','C','D'].includes(golfer.band) ? golfer.band : null;
-      return profile ? {...player,rankBand:rankFor(profile)} : {...player,legacyRankBand:savedBand};
+      return profile ? {...player,directoryId:profile.id,photoUrl:profilePhoto(profile)||player.photoUrl,rankBand:rankFor(profile)} : {...player,legacyRankBand:savedBand};
     });
     const legacyNames = new Set(golfers.map(golfer => String(golfer?.name || '').trim().toLowerCase()));
     const unassigned = (directory || []).filter(entry => entry.player_user_id
       ? !linkedIds.has(entry.player_user_id)
       : !legacyNames.has(entry.name.trim().toLowerCase()))
       .map(entry => ({
-        displayName:entry.name.trim(),photoUrl:entry.photo_url || '',participating:false,
+        displayName:entry.name.trim(),directoryId:entry.id,photoUrl:profilePhoto(entry),participating:false,
         golferIndex:null,accountIndex:null,directoryOnly:true,rankBand:rankFor(entry),
       })).filter(entry=>entry.displayName);
     return reply(200, { players: [...rankedPlayers, ...unassigned] });
