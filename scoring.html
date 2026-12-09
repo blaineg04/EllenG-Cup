@@ -377,7 +377,10 @@ label small{display:block;color:var(--muted);margin-bottom:5px}
 }
 
 .next-event-card{border-left:5px solid var(--gold)}
-.countdown-badge{background:#0d5f4c;color:white;border-radius:999px;padding:8px 12px;font-weight:950;white-space:nowrap}
+.countdown-badge{display:inline-block;background:#0d5f4c;color:#fff;border-radius:14px;padding:8px 12px;font-weight:850;max-width:100%}
+.countdown-badge[hidden],.countdown-badge .countdown-label[hidden]{display:none}
+.countdown-badge .countdown-label{display:block;color:#f6d87e;font-size:.78em;letter-spacing:.04em}
+.countdown-badge .countdown-clock{font-variant-numeric:tabular-nums}
 .countdown-date{font-size:18px;font-weight:900;margin-top:10px}
 .alert-stack{position:fixed;top:110px;right:16px;z-index:5000;display:grid;gap:8px;max-width:min(360px,calc(100vw - 32px));pointer-events:none}
 .app-alert{background:#0b2b42;color:white;border-left:5px solid var(--gold);border-radius:12px;padding:11px 13px;box-shadow:0 10px 28px rgba(0,0,0,.18);animation:alertIn .25s ease}
@@ -3156,6 +3159,10 @@ body .history-event-hero p:not(.history-kicker){color:#e5eee9!important}
 body .history-event-hero .history-kicker{color:#f3cf6b!important}
 body .history-leaderboard tbody th{color:#123747!important}
 </style>
+<style id="extras-clubhouse-display-fix">
+body:not(.login-mode) #app > #clubhouseView:not(.hidden){min-height:0!important;overflow-y:auto!important;padding-bottom:24px!important}
+body #clubhouseView > .card{flex-shrink:0!important}
+</style>
 </head>
 <body class="login-mode">
 <script>if(new URLSearchParams(location.search).get("history"))document.body.classList.add("history-route-pending");</script>
@@ -3232,13 +3239,7 @@ body .history-leaderboard tbody th{color:#123747!important}
 <div id="connectionStatus" class="status" style="margin-top:7px;font-weight:700">Checking app connection…</div>
 </section>
 
-<section id="independentProfileCard" class="card login hidden">
-<h2 id="independentProfileName"></h2>
-<p id="independentProfileHandicap"></p>
-<p class="note">Your golfer account is registered. You are not enrolled in the historical tournament. Contact the commissioner for future tournament enrollment.</p>
-<button id="independentProfileSignOut" class="secondary" type="button">Sign Out</button>
-<div id="independentProfileStatus" role="status"></div>
-</section>
+
 
 <section id="passwordChangeCard" class="card login hidden">
 <h2 style="margin-top:0">Choose Your Password</h2>
@@ -3295,19 +3296,17 @@ body .history-leaderboard tbody th{color:#123747!important}
 </section>
 
 <section id="homeView" class="view">
-<div class="card home-hero">
-  <h2 id="homeHeadline">Tournament Day</h2>
-  <div id="homeSubline" class="status">Live standings, teams, players and course information in one place.</div>
-  <div class="row" style="margin-top:13px"><span id="homeStatusBadge" class="badge" style="background:#d5a72c;color:#10202c">PRE-TOURNAMENT</span><span id="homeCourseBadge" class="badge" style="background:rgba(255,255,255,.92);color:#10202c">Course</span><span id="homeDateBadge" class="badge" style="background:rgba(255,255,255,.92);color:#10202c">DATE TBD</span></div>
-
-</div>
-
 <div class="card next-event-card">
   <div class="row between">
-    <div><div class="premium-label">NEXT EVENT</div><h2 id="nextEventName" style="margin:3px 0 0">EllenG Cup</h2><div id="nextEventCourse" class="status">Course TBD</div></div>
-    <span id="nextEventCountdown" class="countdown-badge">DATE TBD</span>
+    <div><div id="nextEventLabel" class="premium-label">NEXT EVENT</div><h2 id="nextEventName" style="margin:3px 0 0">EllenG Cup</h2><div id="nextEventCourse" class="status">Course TBD</div></div>
+    <span id="homeStatusBadge" class="badge">PRE-TOURNAMENT</span>
   </div>
   <div id="nextEventDate" class="countdown-date"></div>
+  <div id="nextEventCountdown" class="countdown-badge" hidden>
+    <span class="countdown-label"><span aria-hidden="true">⛳</span> Until tournament day</span>
+    <span id="nextEventClock" class="countdown-clock" role="timer" aria-live="off"></span>
+  </div>
+  <ul id="additionalTournaments" class="hidden"></ul>
 </div>
 
 <div id="inAppAlertStack" class="alert-stack"></div>
@@ -3419,7 +3418,7 @@ body .history-leaderboard tbody th{color:#123747!important}
     <div id="extrasNoActiveTournament" class="card">
       <h3>No active tournament</h3>
       <p>Live stats will appear in the next tournament.</p>
-      <button id="extrasTournamentHistory" class="secondary" type="button">Tournament History</button>
+
     </div>
     <div id="extrasMenuGrid" aria-label="Tournament extras"></div>
     <div class="extras-scroll">
@@ -3606,6 +3605,10 @@ body .history-leaderboard tbody th{color:#123747!important}
   <div class="status" style="color:rgba(255,255,255,.88)">History, season standings, rivalries, check-in and bragging rights.</div>
 </div>
 
+<div class="card">
+  <div class="row between"><div><div class="premium-label">LEGACY</div><h2 style="margin:3px 0 0">EllenG Trophy Room</h2><div class="status">Past champions and completed tournaments live here.</div></div><span class="badge">HISTORY</span></div>
+  <div id="trophyRoom" class="trophy-grid"></div>
+</div>
 <div class="card clubhouse-weather-card">
   <div class="row between">
     <div>
@@ -3652,10 +3655,6 @@ body .history-leaderboard tbody th{color:#123747!important}
   <div id="seasonStandings" class="leader" style="margin-top:12px"></div>
 </div>
 
-<div class="card">
-  <div class="row between"><div><div class="premium-label">LEGACY</div><h2 style="margin:3px 0 0">EllenG Trophy Room</h2><div class="status">Past champions and completed tournaments live here.</div></div><span class="badge">HISTORY</span></div>
-  <div id="trophyRoom" class="trophy-grid"></div>
-</div>
 </section>
 
 <section id="progressView" class="view hidden">
@@ -4110,17 +4109,17 @@ const cleanUsername=v=>String(v||"").trim().toLowerCase().normalize("NFKD").repl
 function baseUsernameForName(name){const parts=String(name||"").trim().split(/\s+/).filter(Boolean);if(!parts.length)return "player";if(parts.length===1)return cleanUsername(parts[0])||"player";return cleanUsername((parts[0][0]||"")+parts[parts.length-1])||"player"}
 function nextUniqueUsername(name,used){const base=baseUsernameForName(name);let u=base,n=2;while(used.has(u))u=`${base}${n++}`;used.add(u);return u}
 async function ensureAutomaticPlayerAccounts(statusEl=null){
- if(!isCommissioner)return {created:0,failed:[]};
+ if(!isCommissioner||DRAFT_ID!==LEGACY_DRAFT_ID||tournamentIsComplete())return {created:0,failed:[]};
  const golfers=Array.isArray(draftState?.golfers)?draftState.golfers:[];
  const byIndex=new Map((playerAccounts||[]).map(a=>[Number(a.golfer_index),a]));
  const used=new Set((playerAccounts||[]).map(a=>cleanUsername(a.username)).filter(Boolean));
  let created=0;const failed=[];
  for(let i=0;i<golfers.length;i++){
-   const g=golfers[i];if(!String(g?.name||"").trim()||byIndex.get(i)?.user_id)continue;
+   const g=golfers[i];if(!String(g?.name||"").trim()||g.directoryId||byIndex.get(i)?.user_id)continue;
    const username=nextUniqueUsername(g.name,used);
    try{
      if(statusEl)statusEl.textContent=`Creating ${username}…`;
-     const {data,error}=await db.functions.invoke("player-admin",{body:{action:"create_or_update",draft_id:DRAFT_ID,golfer_index:i,username,password:TEMP_PLAYER_PASSWORD}});
+     const {data,error}=await db.functions.invoke("player-admin",{body:{action:"create_missing_login",draft_id:DRAFT_ID,golfer_index:i,username,password:TEMP_PLAYER_PASSWORD}});
      if(error)throw error;if(data?.error)throw new Error(data.error);created++;
    }catch(e){failed.push({name:String(g.name||`Player ${i+1}`),message:e?.message||"Unable to create login"});}
  }
@@ -4278,9 +4277,9 @@ function renderPointsEntry(){
  document.querySelectorAll(".points-player-input:not([disabled])").forEach(el=>el.addEventListener("change",()=>savePlayerShambleScore(Number(el.dataset.team),Number(el.dataset.golfer),el.value)));
 }
 function renderPointsExtras(){
- if(tournamentIsComplete())return;
+ if(String(tournament?.status||"").toLowerCase()!=="live")return;
  const x=shambleSummary(),set=(id,value)=>{const el=$(id);if(el)el.textContent=value;};
- set("homeHolesComplete",x.completeHoles+" / 18");set("broadcastHoles",x.completeHoles+" / 18");set("homeSpecialText",`Gator Hole: ${tournament?.gator_revealed?"Hole "+tournament.gator_hole+".":"Secret until the Commissioner reveals it."} ${usesIndividualGator()?"Once every golfer on both teams finishes the Gator Hole, the lowest score earns a bonus equal to its regular Cup points. Golfers tied for the lowest score split one bonus, with each share counting toward that golfer’s team.":"The winning team earns 10 bonus points; tied teams split the bonus equally."}`);
+ set("homeHolesComplete",x.completeHoles+" / 18");set("broadcastHoles",x.completeHoles+" / 18");
  set("broadcastSpecial","18-hole shamble • Every golfer counts");
  const ranked=x.players.filter(p=>p.holes).sort((a,b)=>b.points-a.points||a.index-b.index);
  if($("tournamentMvpCard"))$("tournamentMvpCard").innerHTML=ranked.length?`<strong>${esc(draftState.golfers[ranked[0].index].name)}</strong><div>${ranked[0].points} individual points • ${ranked[0].holes}/18 holes</div>`:'<div class="note">Individual points will appear once scores are saved.</div>';
@@ -4570,7 +4569,7 @@ async function renderTrophyRoom(refresh=false){
  const root=$("trophyRoom"),sessionUser=user;
  if(!root||!sessionUser)return;
  const key=`${TOURNAMENT_ID}:${tournament?.status||""}`;
- if(trophyRoomRequest?.user===sessionUser&&trophyRoomRequest.key===key&&(!refresh||trophyRoomRequest.pending))return;
+ if(trophyRoomRequest?.user===sessionUser&&trophyRoomRequest.key===key&&(trophyRoomRequest.pending||(!refresh&&trophyRoomRequest.success)||(trophyRoomRequest.success&&Date.now()-trophyRoomRequest.loadedAt<30000)))return;
  const request={user:sessionUser,key,pending:true};
  trophyRoomRequest=request;
  if(!root.querySelector(".trophy-card"))root.textContent="Loading completed tournaments…";
@@ -4583,6 +4582,7 @@ async function renderTrophyRoom(refresh=false){
      return `<div class="trophy-card trophy-champion"><div class="trophy-emblem" aria-label="Gator trophy" role="img"><img src="gator.png" alt=""><span aria-hidden="true">🏆</span></div><div><h3>${esc(event.name||"EllenG Cup")}</h3><div class="status">${esc(formatTournamentDate(event.event_date))}</div>${winners||'<div class="status">Winning team unavailable</div>'}</div></div>`;
    }).join("");
    const hadError=results.some(result=>result.status==="rejected");
+   request.success=!hadError;request.loadedAt=Date.now();
    root.innerHTML=cards+(!cards&&!hadError?'<div class="note">No completed tournaments yet.</div>':"")+(hadError?'<div class="note">Some results could not be loaded.</div>':"")+'<button type="button" class="secondary">Tournament History</button>';
    root.querySelector("button").addEventListener("click",()=>showView("history"));
  }catch(e){
@@ -4765,16 +4765,20 @@ function trashTime(ts){
 }
 
 async function loadTournamentArchives(){
- if(!user){tournamentArchives=[];return}
- const {data,error}=await db.from("elleng_tournament_archives").select("id,name,tournament_date,archived_at,tournament,draft_state,scores").eq("draft_id",DRAFT_ID).order("archived_at",{ascending:false}).limit(30);
+ const sessionUser=user,draftId=DRAFT_ID;
+ if(!sessionUser){tournamentArchives=[];return}
+ const {data,error}=await db.from("elleng_tournament_archives").select("id,name,tournament_date,archived_at,tournament,draft_state,scores").eq("draft_id",draftId).order("archived_at",{ascending:false}).limit(30);
+ if(user!==sessionUser||DRAFT_ID!==draftId)return;
  if(error){console.warn("Archive load failed",error);tournamentArchives=[];return}
  tournamentArchives=data||[];
 }
 async function loadTrashReactions(){
  if(!user){trashReactions=[];return}
+ const sessionUser=user, scopeId=TOURNAMENT_ID;
  const ids=(trashMessages||[]).map(m=>Number(m.id)).filter(Number.isFinite);
  if(!ids.length){trashReactions=[];return}
  const {data,error}=await db.from("elleng_trash_reactions").select("message_id,user_id,reaction").in("message_id",ids);
+ if(user!==sessionUser||TOURNAMENT_ID!==scopeId)return;
  if(error){console.warn("Reaction load failed",error);trashReactions=[];return}
  trashReactions=data||[];
 }
@@ -4817,7 +4821,9 @@ async function loadGroupAssignments(){
 }
 async function loadTrashTalk(){
  if(!user){trashMessages=[];return}
+ const sessionUser=user, scopeId=TOURNAMENT_ID;
  const {data,error}=await db.from("elleng_trash_talk").select("id,tournament_id,display_name,team_index,message,created_at").eq("tournament_id",TOURNAMENT_ID).order("created_at",{ascending:true}).limit(100);
+ if(user!==sessionUser||TOURNAMENT_ID!==scopeId)return;
  if(error){console.error("Trash Talk load failed",error);return}
  trashMessages=data||[];await loadTrashReactions();
 }
@@ -5167,6 +5173,12 @@ function golferTeamIndex(golferIndex){
 function playerInitials(name){
  return String(name||"?").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"?";
 }
+function rosterProfilePhoto(g){
+ const matches=publicRoster.filter(profile=>g?.directoryId
+   ?profile.directoryId===g.directoryId
+   :profile.displayName.trim().toLowerCase()===String(g?.name||"").trim().toLowerCase());
+ return (matches.length===1&&matches[0].photoUrl)||g?.photo_url||g?.photo||"";
+}
 function publicPlayerAvatar(g,cls="player-photo-thumb"){
  const name=String(g?.name||"Player");
  const photo=String(g?.photo_url||g?.photo||"").trim();
@@ -5189,7 +5201,7 @@ function renderPlayersDirectory(){
  if(total)total.textContent=publicRosterUnavailable?"Total golfers in app: temporarily unavailable":`Total golfers in app: ${golfers.length+inactiveAccounts.length}`;
  const q=($("playerDirectorySearch")?.value||"").trim().toLowerCase();
  const rows=golfers.map(g=>{const ti=completed?null:golferTeamIndex(g.index);const originalTeam=completed?-1:(draftState?.teams||[]).findIndex(t=>(t.roster||[]).some(r=>Number(typeof r==="object"?r?.golferIndex:r)===g.index));const withdrawnTeam=originalTeam>=0?(draftState.teams[originalTeam]?.name||`Team ${originalTeam+1}`):"original team unavailable";return {...g,teamIndex:ti,teamName:completed?"Available / Unassigned":g.withdrawn===true?"Withdrawn — "+withdrawnTeam:g.participating===false?"Not in this tournament":ti==null?"Unassigned":(draftState?.teams?.[ti]?.name||`Team ${ti+1}`)}}).filter(g=>!q||g.name.toLowerCase().includes(q)||g.teamName.toLowerCase().includes(q));
- const rowHtml=g=>{const band=publicPlayerBandLabel(g,g.index);const bandChip=band==="—"?"":`<span class="player-roster-band" title="Handicap band ${esc(band)}">${esc(band)}</span>`;return `<div class="player-row-public player-roster-only" data-player-profile="${g.index}" role="button" tabindex="0" aria-label="View ${esc(g.name)} profile">${publicPlayerAvatar(g)}<div class="player-name-public">${esc(g.name)}<div class="player-team-inline">${esc(g.teamName)}</div></div>${bandChip}<div class="player-open-arrow">›</div></div>`};
+ const rowHtml=g=>{const band=publicPlayerBandLabel(g,g.index);const bandChip=band==="—"?"":`<span class="player-roster-band" title="Handicap band ${esc(band)}">${esc(band)}</span>`;return `<div class="player-row-public player-roster-only" data-player-profile="${g.index}" role="button" tabindex="0" aria-label="View ${esc(g.name)} profile">${publicPlayerAvatar({...g,photo_url:rosterProfilePhoto(g)})}<div class="player-name-public">${esc(g.name)}<div class="player-team-inline">${esc(g.teamName)}</div></div>${bandChip}<div class="player-open-arrow">›</div></div>`};
  if(!rows.length&&!inactiveAccounts.some(a=>!q||String(a.displayName).toLowerCase().includes(q))){root.innerHTML=rosterWarning+'<div class="note">No matching players found.</div>';return}
  const sorted=rows.sort((a,b)=>{const ap=a.name.trim().split(/\s+/),bp=b.name.trim().split(/\s+/);return ap.at(-1).localeCompare(bp.at(-1),undefined,{sensitivity:"base"})||ap.slice(0,-1).join(" ").localeCompare(bp.slice(0,-1).join(" "),undefined,{sensitivity:"base"})||a.index-b.index;});
  root.innerHTML=rosterWarning+`<div class="player-directory-flat">${[...sorted.map(g=>({name:g.name,html:rowHtml(g)})),...inactiveAccounts.filter(a=>!q||String(a.displayName).toLowerCase().includes(q)).map(a=>({name:String(a.displayName),html:`<div class="player-row-public player-roster-only">${publicPlayerAvatar({name:a.displayName,photo_url:a.photoUrl})}<div class="player-name-public">${esc(a.displayName)}<div class="player-team-inline">${completed||a.directoryOnly?"Available / Unassigned":"Not in this tournament"}</div></div>${directoryBandLabel(a)==="—"?"":`<span class="player-roster-band" title="Handicap band ${esc(directoryBandLabel(a))}">${esc(directoryBandLabel(a))}</span>`}</div>`}))].sort((a,b)=>{const ap=a.name.trim().split(/\s+/),bp=b.name.trim().split(/\s+/);return ap.at(-1).localeCompare(bp.at(-1),undefined,{sensitivity:"base"})||ap.slice(0,-1).join(" ").localeCompare(bp.slice(0,-1).join(" "),undefined,{sensitivity:"base"});}).map(r=>r.html).join("")}</div>`;
@@ -5459,14 +5471,16 @@ async function saveScore(teamIndex,val){
  }catch(e){globalThis.EllenGHealth?.report("score_save_failed");el.textContent=e?.message||"Unable to save score.";endScoreSave(false)}
 }
 async function loadPublicRoster(){
- if(!user){publicRoster=[];publicRosterUnavailable=false;return}
+ const sessionUser=user,draftId=DRAFT_ID;
+ if(!sessionUser){publicRoster=[];publicRosterUnavailable=false;return}
  try{
-  const {data,error}=await db.functions.invoke("player-public-roster",{body:{draft_id:DRAFT_ID}});
+  const {data,error}=await db.functions.invoke("player-public-roster",{body:{draft_id:draftId}});
+  if(user!==sessionUser||DRAFT_ID!==draftId)return;
   if(error||data?.error)throw error||new Error(data.error);
   if(!Array.isArray(data?.players))throw new Error("Invalid public roster response");
   publicRoster=data.players.filter(p=>typeof p.displayName==="string"&&p.displayName.trim());
   publicRosterUnavailable=data.directoryUnavailable===true;
- }catch(e){publicRoster=[];publicRosterUnavailable=true;console.warn("Public roster unavailable",e)}
+ }catch(e){if(user===sessionUser&&DRAFT_ID===draftId){publicRoster=[];publicRosterUnavailable=true;console.warn("Public roster unavailable",e)}}
 }
 async function loadBase(){
  const tournamentSource="elleng_tournaments";
@@ -5506,13 +5520,13 @@ async function loadBase(){
   if(ce)throw ce;
   const mine=(c||[]).find(x=>x.user_id===user.id); captainTeam=mine?Number(mine.team_index):null;
   const {data:profile,error:profileError}=profileResult;
-  if(profileError)throw profileError;if(profile?.error)throw new Error(profile.error);
+  if(profileError||profile?.error)console.warn("Tournament roster identity unavailable",profileError||profile.error);
   currentGolferIndex=profile?.linked?Number(profile.golfer_index):null;currentUsername=profile?.linked?String(profile.username||""):"";mustChangePassword=!!profile?.must_change_password;
   if(isCommissioner){
     const {data:listData,error:listError}=accountResult;
     if(listError)throw listError;if(listData?.error)throw new Error(listData.error);playerAccounts=listData?.accounts||[];
     const linkedIndices=new Set(playerAccounts.filter(account=>account.user_id).map(account=>Number(account.golfer_index)));
-    if(golfers.some((golfer,index)=>String(golfer?.name||"").trim()&&!linkedIndices.has(index)))
+    if(draftId===LEGACY_DRAFT_ID&&!requestedHistoryId&&!tournamentIsComplete()&&golfers.some((golfer,index)=>String(golfer?.name||"").trim()&&!golfer.directoryId&&!linkedIndices.has(index)))
       await ensureAutomaticPlayerAccounts();
   }else playerAccounts=[];
  }else {currentGolferIndex=null;currentUsername="";mustChangePassword=false;playerAccounts=[];}
@@ -5635,7 +5649,9 @@ function updateSelfPhotoFileName(){
 function renderSelfProfilePhoto(){
  const preview=$("selfPhotoPreview"),nameEl=$("selfPhotoPlayerName"),btn=$("uploadSelfPhoto"),input=$("selfPhotoFile"),msg=$("selfPhotoMsg");
  if(!preview||!nameEl)return;
- const g=Number.isInteger(currentGolferIndex)?draftState?.golfers?.[currentGolferIndex]:null;
+ const rosterGolfer=Number.isInteger(currentGolferIndex)?draftState?.golfers?.[currentGolferIndex]:null;
+ const profile=ownHandicapProfile?.userId===user?.id?ownHandicapProfile:null;
+ const g=profile||rosterGolfer;
  if(!user||!g){
    preview.textContent="—";
    nameEl.textContent="No linked player profile";
@@ -5643,8 +5659,8 @@ function renderSelfProfilePhoto(){
    if(input)input.disabled=true;
    return;
  }
- if(btn)btn.disabled=false;
- if(input)input.disabled=false;
+ if(btn)btn.disabled=!rosterGolfer;
+ if(input)input.disabled=!rosterGolfer;
  nameEl.textContent=g.name||"My Player Profile";
  // Live data refreshes must not replace a locally selected, unsaved photo.
  if(pendingProfilePhotoUrl&&input?.files?.[0]){
@@ -5654,7 +5670,7 @@ function renderSelfProfilePhoto(){
    if(msg&&!msg.dataset.busy)msg.textContent="Preview only — tap Upload My Photo to save this picture.";
    return;
  }
- const photo=String(g.photo_url||g.photo||"").trim();
+ const photo=String(g.photo_url||rosterGolfer?.photo_url||rosterGolfer?.photo||"").trim();
  if(photo){
    preview.innerHTML=`<img src="${esc(photo)}" alt="${esc(g.name||"Player")}">`;
  }else{
@@ -5682,6 +5698,7 @@ async function uploadMyProfilePhoto(){
    const {data,error}=await db.functions.invoke("player-profile",{body:{action:"update_photo",draft_id:DRAFT_ID,photo_url:photoUrl}});
    if(error)throw error;if(data?.error)throw new Error(data.error);
    if(draftState?.golfers?.[currentGolferIndex])draftState.golfers[currentGolferIndex].photo_url=photoUrl;
+   if(ownHandicapProfile?.userId===user?.id)ownHandicapProfile.photo_url=photoUrl;
    if(input)input.value="";clearPendingProfilePhoto();updateSelfPhotoFileName();
    if(msg)msg.textContent="✓ Your profile photo has been updated.";
    renderSelfProfilePhoto();
@@ -6016,7 +6033,7 @@ function syncSelfScoreFromSaved(){
 }
 function renderSelfScoreContext(){
  const input=$("selfScoreInput");
- $("selfScoreHole").disabled=tournamentIsComplete();
+ $("selfScoreHole").disabled=tournamentIsComplete()||currentGolferIndex==null;
  if(tournamentIsComplete()){
    input.value="";
    input.disabled=true;
@@ -6028,13 +6045,13 @@ function renderSelfScoreContext(){
    renderSelfGolfScore();
    return;
  }
- input.disabled=false;
+ input.disabled=currentGolferIndex==null;
  syncSelfScoreFromSaved();renderSelfGolfScore();
  const box=$("selfScoreContext");if(!box||!draftState)return;
  const idx=currentGolferIndex;
  const h=Number($("selfScoreHole")?.value||1);
- if($("selfScoreParSelect"))$("selfScoreParSelect").disabled=isShamblePoints();
- if(idx==null){box.textContent="Your login is not linked to a golfer profile yet. Ask the Commissioner to create/link your player login.";return}
+ if($("selfScoreParSelect"))$("selfScoreParSelect").disabled=idx==null||isShamblePoints();
+ if(idx==null){box.textContent=ownHandicapProfile?.userId===user?.id?"Score entry is available to golfers playing in this tournament.":"Your login is not linked to a golfer profile yet. Ask the Commissioner to link your account.";return}
  const g=draftState?.golfers?.[idx];
  const ti=selfGolferTeamIndex(idx);
  if(ti==null){box.textContent=`${g?.name||"Golfer"}, you have not been drafted to a team yet. Score entry will unlock automatically after the draft.`;return}
@@ -6064,11 +6081,11 @@ function renderSelfHandicap(){
  sel.value=idx==null?"":String(idx);
  const draftGolfer=idx==null?null:golfers[idx];
  const ownProfile=ownHandicapProfile?.userId===user?.id?ownHandicapProfile:null;
- const g=ownProfile?{...draftGolfer,name:ownProfile.name,band:ownProfile.band,hcp:ownProfile.handicap,self_ranked:!!ownProfile.band}:draftGolfer;
+ const g=ownProfile?{...draftGolfer,name:ownProfile.name,band:ownProfile.band,hcp:ownProfile.handicap,photo_url:ownProfile.photo_url||draftGolfer?.photo_url,self_ranked:!!ownProfile.band}:draftGolfer;
  const identity=$("selfPlayerIdentity"), bandSel=$("selfBandSelect"), hcpInput=$("selfHandicapInput"), saveBtn=$("saveSelfHandicap"), scoreBtn=$("saveSelfScore"), clearBtn=$("clearSelfScore");
  if(g){
    const ti=idx==null?null:selfGolferTeamIndex(idx);const teamName=ti==null?"Unassigned":(draftState?.teams?.[ti]?.name||`Team ${ti+1}`);
-   const selfRanked=g?.self_ranked===true;
+   const selfRanked=!!ownProfile||g?.self_ranked===true;
    const displayHcp=selfRanked&&String(g.hcp??"").trim()!==""?String(g.hcp):"—";
    const displayBand=selfRanked&&["A","B","C","D"].includes(String(g.band||"").toUpperCase())?String(g.band).toUpperCase():"Unranked";
    if(identity)identity.innerHTML=`<div class="self-login-profile">${publicPlayerAvatar(g,"self-login-photo")}<div><strong style="font-size:18px">${esc(g.name)}</strong><div class="status">${esc(teamName)}</div><div class="status">Signed in as ${esc(visibleLogin())}</div><div class="status">HCP ${esc(displayHcp)} • ${displayBand==="Unranked"?"Unranked":`Band ${esc(displayBand)}`}</div></div></div>`;
@@ -6080,7 +6097,9 @@ function renderSelfHandicap(){
    bandSel.value=autoBand||savedBand;
    bandSel.disabled=!!autoBand;
    bandSel.title=autoBand?`Auto-set from handicap ${effectiveHcp}`:(savedBand?"Your saved handicap band.":"Unranked until you enter and save your handicap.");
-   if(saveBtn)saveBtn.disabled=false;
+   hcpInput.disabled=ownProfile?.read_only===true;
+   if(ownProfile?.read_only)bandSel.disabled=true;
+   if(saveBtn)saveBtn.disabled=ownProfile?.read_only===true;
    if(scoreBtn){
      scoreBtn.disabled=ti==null;
      scoreBtn.textContent=ti==null?"Available After Draft":"Save My Score";
@@ -6114,15 +6133,16 @@ async function saveSelfHandicap(){
  const handicap=$("selfHandicapInput").value.trim();
  const exactBand=bandFromHandicapValue(handicap);
  if(!sessionUser||(idx==null&&ownHandicapProfile?.userId!==sessionUser.id)){msg.textContent="Your login is not linked to a golfer profile yet.";return}
+ if(ownHandicapProfile?.userId===sessionUser.id&&ownHandicapProfile.read_only){msg.textContent="Sign in with your linked golfer account to edit your handicap.";return}
  if(handicap!==""&&!exactBand){msg.textContent="Enter a handicap from 0 to 54, or leave it blank.";return}
  if(exactBand){band=exactBand;$("selfBandSelect").value=exactBand;$("selfBandSelect").disabled=true}
  btn.disabled=true;btn.textContent="Saving…";msg.textContent="";setSyncStatus("saving","Saving…");
  try{
-   const {data,error}=await db.functions.invoke("golfer-handicap",{body:{action:"update_handicap",draft_id:DRAFT_ID,band,handicap}});
+   const {data,error}=await db.functions.invoke("golfer-handicap",{body:{action:"update_handicap",draft_id:LEGACY_DRAFT_ID,band,handicap}});
    if(error)throw error;if(data?.error)throw new Error(data.error);
    if(user!==sessionUser)return;
    if(data.directory){
-     ownHandicapProfile={userId:sessionUser.id,id:data.id,name:data.name,band:data.band,handicap:data.handicap};
+     ownHandicapProfile={...ownHandicapProfile,userId:sessionUser.id,id:data.id,name:data.name,band:data.band,handicap:data.handicap};
      await loadPublicRoster();
    }else await loadBase();
    if(user!==sessionUser)return;
@@ -6273,11 +6293,74 @@ async function resetAllRsvps(){
 function formatTournamentDate(v){
  if(!v)return "";const d=new Date(`${v}T12:00:00`);return Number.isNaN(d.getTime())?String(v):d.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric",year:"numeric"});
 }
+const centralOffsetFormat=new Intl.DateTimeFormat("en-US",{
+ timeZone:"America/Chicago",timeZoneName:"shortOffset"
+});
+function centralTournamentMidnight(date,dayOffset=0){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date||""))return NaN;
+ const midnight=Date.parse(date+"T00:00:00Z")+dayOffset*86400000;
+ if(!Number.isFinite(midnight))return NaN;
+ // 06:00 UTC is midnight or 1 a.m. Central, before any DST change that day.
+ const zone=centralOffsetFormat.formatToParts(midnight+6*3600000).find(part=>part.type==="timeZoneName")?.value;
+ const offset=Number(zone?.match(/^GMT(-[56])$/)?.[1]);
+ return midnight-offset*3600000;
+}
+let nextEventStart=NaN,nextEventDayEnd=NaN;
+function renderEventClock(now=Date.now()){
+ const badge=$("nextEventCountdown"),clock=$("nextEventClock");
+ if(!badge||!clock)return;
+ if(!Number.isFinite(nextEventStart)||now>=nextEventDayEnd){badge.hidden=true;return;}
+ badge.hidden=false;
+ const label=badge.querySelector(".countdown-label");
+ label.hidden=now>=nextEventStart;
+ if(label.hidden){clock.textContent="Tournament Day";return;}
+ const seconds=Math.ceil((nextEventStart-now)/1000);
+ const units=[[86400,"d"],[3600,"h"],[60,"m"],[1,"s"]];
+ clock.textContent=units.map(([size,unit],i)=>{
+   const value=i===0?Math.floor(seconds/size):Math.floor(seconds/size)%(units[i-1][0]/size);
+   return (i===0?String(value):String(value).padStart(2,"0"))+" "+unit;
+ }).join(" · ");
+}
+function setNextEventClock(date){
+ nextEventStart=centralTournamentMidnight(date);
+ nextEventDayEnd=centralTournamentMidnight(date,1);
+ renderEventClock();
+}
+setInterval(()=>{if(!document.hidden&&Number.isFinite(nextEventStart))renderEventClock()},1000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)renderEventClock()});
 function renderNextEvent(){
+ const list=$("additionalTournaments");
+ const additional=tournamentAnnouncements.slice(1);
+ if(list){
+   list.replaceChildren(...additional.map(event=>{
+     const item=document.createElement("li");
+     item.textContent=event.title+(event.event_date?" · "+formatTournamentDate(event.event_date):"");
+     return item;
+   }));
+   list.classList.toggle("hidden",additional.length===0);
+ }
+ const announcementOnly=user&&upcomingEventAnnouncement&&(tournamentIsComplete()||(tournamentAnnouncements.length&&!tournamentAnnouncements[0].scoring_id));
+ const status=announcementOnly?"setup":String(tournament?.status||"setup").toLowerCase();
+ const statusBadge=$("homeStatusBadge");
+ if(statusBadge){
+   statusBadge.hidden=tournamentIsComplete()&&!announcementOnly;
+   statusBadge.textContent=status==="setup"?"PRE-TOURNAMENT":status.toUpperCase();
+ }
+ const eventLabel=$("nextEventLabel");
+ if(eventLabel)eventLabel.textContent=status==="live"?"CURRENT EVENT":"NEXT EVENT";
+ if(announcementOnly){
+ const {date,title}=upcomingEventAnnouncement;
+ $("nextEventName").textContent=title||"EllenG Cup";
+ $("nextEventCourse").textContent="Course TBD";
+ $("nextEventDate").textContent=date?formatTournamentDate(date):"Tournament date has not been set.";
+ setNextEventClock(date);
+ return;
+ }
  if(tournamentIsComplete()){
+   setNextEventClock(null);
    for(const [id,value] of Object.entries({
      nextEventName:"No active tournament",nextEventCourse:"Course TBD",
-     nextEventDate:"Tournament date has not been set.",nextEventCountdown:"DATE TBD"
+     nextEventDate:"Tournament date has not been set."
    })){const node=$(id);if(node)node.textContent=value;}
    return;
  }
@@ -6285,10 +6368,7 @@ function renderNextEvent(){
  if($("nextEventName"))$("nextEventName").textContent=name;
  if($("nextEventCourse"))$("nextEventCourse").textContent=tournamentCourseLabel()||"Course TBD";
  if($("nextEventDate"))$("nextEventDate").textContent=date?formatTournamentDate(date):"Tournament date has not been set.";
- const badge=$("nextEventCountdown");if(!badge)return;
- if(!date){badge.textContent="DATE TBD";return}
- const now=new Date(),target=new Date(`${date}T08:00:00`),days=Math.ceil((target-now)/(86400000));
- badge.textContent=days>1?`${days} DAYS`:days===1?"TOMORROW":days===0?"TODAY":"EVENT PASSED";
+ setNextEventClock(status==="setup"?date:null);
 }
 function pushInAppAlert(title,sub=""){
  const root=$("inAppAlertStack");if(!root)return;const el=document.createElement("div");el.className="app-alert";el.innerHTML=`<strong>${esc(title)}</strong>${sub?`<span>${esc(sub)}</span>`:""}`;root.prepend(el);setTimeout(()=>el.remove(),5500);
@@ -6417,8 +6497,6 @@ function tournamentIsComplete(){
 function renderHome(){
  if(tournamentIsComplete()){
    const blank={
-     homeHeadline:"EllenG Cup Tournament Hub",homeSubline:"The commissioner will open the next tournament here.",
-     homeStatusBadge:"NO ACTIVE TOURNAMENT",homeCourseBadge:"COURSE TBD",homeDateBadge:"DATE TBD",
      homeLeader:"—",homeLeaderPts:"No official points yet",homeHolesComplete:"0 / 18",
      homeTeamCount:"0",homePlayerCount:"0 players",homeFormat:"—",homeFormatSub:"",
      homeSpecialText:"Gator Hole details will appear when the next tournament opens."
@@ -6427,13 +6505,6 @@ function renderHome(){
    return;
  }
  if(!draftState||!tournament)return;
- const status=String(tournament?.status||"setup").toUpperCase();
- if($("homeStatusBadge"))$("homeStatusBadge").textContent=status==="SETUP"?"PRE-TOURNAMENT":status;
- if($("homeCourseBadge"))$("homeCourseBadge").textContent=tournamentCourseLabel()||"—";
- const eventDate=draftState?.tournamentDate||null;
- if($("homeDateBadge"))$("homeDateBadge").textContent=eventDate?formatTournamentDate(eventDate):"DATE TBD";
- if($("homeHeadline"))$("homeHeadline").textContent=status==="LIVE"?"The EllenG Cup Is Live":status==="COMPLETE"?"Final Results":"EllenG Cup Tournament Hub";
- if($("homeSubline"))$("homeSubline").textContent=status==="LIVE"?"Follow the leaderboard, check teams, view players and keep up with every hole.":status==="COMPLETE"?"The tournament is complete. Review the final leaderboard and results.":"Everything players need before and during tournament day.";
  const ranking=totals().sort((a,b)=>(b.rankPoints??b.pts)-(a.rankPoints??a.pts)||b.thru-a.thru||a.team-b.team);
  const lead=ranking[0];
  const hasOfficialLeader=!!(lead&&Number(lead.pts)>0);
@@ -6448,7 +6519,10 @@ function renderHome(){
  if($("homeFormat"))$("homeFormat").textContent=formatConfirmed?(isShamblePoints()?"Two-Team Shamble":isSplitPair()?"Split-Pair Scramble":`${draftTeamSize()}-Man EllenG`):"—";
  if($("homeFormatSub"))$("homeFormatSub").textContent=formatConfirmed?(isShamblePoints()?"18 holes • individual points • every golfer counts":isSplitPair()?"Two 2-man pairs • both scores count":"Front 9 Scramble • Back 9 Shamble"):"";
  const gator=tournament?.gator_revealed&&Number(tournament?.gator_hole)?`Gator Hole: Hole ${Number(tournament.gator_hole)}. `:"Gator Hole is still secret. ";
- if($("homeSpecialText"))$("homeSpecialText").textContent=gator+"The winning team earns 10 bonus points; tied teams split the bonus equally.";
+ const gatorRule=usesIndividualGator()
+   ?"Once every golfer on both teams finishes the Gator Hole, the lowest score earns a bonus equal to its regular Cup points. Golfers tied for the lowest score split one bonus, with each share counting toward that golfer’s team."
+   :"The winning team earns 10 bonus points; tied teams split the bonus equally.";
+ if($("homeSpecialText"))$("homeSpecialText").textContent=gator+gatorRule;
 }
 
 
@@ -6501,7 +6575,7 @@ function renderPlayerProfileCards(){
    const accent=ti==null?"#d5a72c":teamAccent(ti);
    const teamPts=ti==null?0:Number(official?.[ti]?.pts||0);
    const initials=playerInitials(g.name||"?");
-   const photo=String(g.photo_url||g.photo||"").trim();
+   const photo=String(rosterProfilePhoto(g)).trim();
    const avatar=photo?`<img src="${esc(photo)}" alt="${esc(g.name||"Player")}" onerror="this.style.display='none';this.parentElement.textContent='${esc(initials)}'">`:esc(initials);
    const gatorWins=Number(g.gator_wins||0),careerWins=Number(g.career_wins||0),bestFinish=g.best_finish?String(g.best_finish):"—";
    let badges=[];try{badges=completed?[]:playerAchievementBadges(g,gi)||[]}catch(_e){badges=[]}
@@ -6542,8 +6616,9 @@ function renderDraftHistory(){
 
 function renderTopAccountAvatar(){
  const el=$("topAccountAvatar");if(!el)return;
- let g=null;
- if(Number.isInteger(currentGolferIndex))g=draftState?.golfers?.[currentGolferIndex]||null;
+ const profile=user&&ownHandicapProfile?.userId===user.id?ownHandicapProfile:null;
+ const rosterGolfer=Number.isInteger(currentGolferIndex)?draftState?.golfers?.[currentGolferIndex]:null;
+ let g=profile?{...rosterGolfer,...profile,photo_url:profile.photo_url||rosterGolfer?.photo_url}:rosterGolfer;
  if(!g&&isCommissioner){
    const golfers=Array.isArray(draftState?.golfers)?draftState.golfers:[];
    g=golfers.find(x=>String(x?.name||"").trim().toLowerCase()==="blaine guy")||null;
@@ -6591,6 +6666,12 @@ function renderEmptyTournamentExtras(){
 
 function renderAll(){
  const completed=tournamentIsComplete();
+ const extrasLive=String(tournament?.status||"").toLowerCase()==="live";
+ document.body.classList.toggle("extras-not-live",!extrasLive);
+ for(const badge of document.querySelectorAll("#tournamentExtrasContent .card > .row .badge")){
+  if(!extrasLive){if(!badge.hasAttribute("data-live-label"))badge.dataset.liveLabel=badge.textContent;badge.textContent="WAITING";}
+  else if(badge.hasAttribute("data-live-label")){badge.textContent=badge.dataset.liveLabel;delete badge.dataset.liveLabel;}
+ }
  document.body.classList.toggle("completed-tournament",completed);
  $("sharePostRoundRecap").disabled=completed;
  $("generateWinnerGraphic").disabled=completed;
@@ -6598,7 +6679,8 @@ function renderAll(){
  if(isCommissioner){void refreshGolferDirectory();if(!futureEventInitialLoadDone){futureEventInitialLoadDone=true;void refreshFutureEvents();}}
  if($("tournamentSubtitle"))$("tournamentSubtitle").textContent=`LIVE TOURNAMENT SCORING • 18 HOLES`;
  $("liveBadge").textContent=isCommissioner?"COMMISSIONER":(tournament?.status||"setup").toUpperCase();
- const playerName=currentGolferIndex!=null?String(draftState?.golfers?.[currentGolferIndex]?.name||""):"";
+ const directoryName=ownHandicapProfile?.userId===user?.id?String(ownHandicapProfile?.name||""):"";
+ const playerName=(currentGolferIndex!=null?String(draftState?.golfers?.[currentGolferIndex]?.name||""):"")||directoryName;
  $("roleLabel").textContent=isCommissioner?"Commissioner":captainTeam!=null?`${teams[captainTeam]?.name||`Team ${captainTeam+1}`} Captain`:(playerName||"Player");
  $("userLabel").textContent=user?`${visibleLogin()}${playerName?` • ${playerName}`:" • Login not linked to a golfer yet"}`:"";
  renderTopAccountAvatar();
@@ -6643,7 +6725,7 @@ function renderAll(){
  safeFeatureRender("Commissioner Control Room",renderCommissionerControlRoom);
 
  // OPTIONAL EXPERIENCE FEATURES: no feature is allowed to interrupt core scoring.
- if(completed){
+ if(!extrasLive){
   renderEmptyTournamentExtras();
  }else{
   const holeSelect=$("matchupHoleSelect");
@@ -6679,13 +6761,22 @@ async function syncLive(){
  if(syncBusy){syncQueued=true;return}
  syncBusy=true;
  try{
-  const scope=await currentTournamentScope();
-  if(scope&&scope!==TOURNAMENT_ID){location.reload();return;}
+  const discoveryUser=user;
+  const scope=await currentTournamentScope().catch(error=>{
+    console.warn("Tournament discovery unavailable",error);
+    return undefined;
+  });
+  if(user!==discoveryUser)return;
+  if(scope!==undefined&&(scope||LEGACY_TOURNAMENT_ID)!==TOURNAMENT_ID){location.reload();return;}
   const tournamentSource="elleng_tournaments";
-  const {data:t,error:te}=await db.from(tournamentSource).select("*").eq("id",TOURNAMENT_ID).single();
+  const sessionUser=user, scopeId=TOURNAMENT_ID, draftId=DRAFT_ID;
+  const [{data:t,error:te},{data:d}]=await Promise.all([
+   db.from(tournamentSource).select("*").eq("id",scopeId).single(),
+   db.from("elleng_drafts").select("state,updated_at,tournament_name,tournament_date").eq("id",draftId).single()
+  ]);
+  if(user!==sessionUser||TOURNAMENT_ID!==scopeId||DRAFT_ID!==draftId)return;
   if(te)throw te;
   tournament=t;
-  const {data:d}=await db.from("elleng_drafts").select("state,updated_at,tournament_name,tournament_date").eq("id",DRAFT_ID).single();
   if(d?.state){
    draftState=structuredClone(d.state);
    draftState.tournamentDate=draftState?.tournamentDate||d.tournament_date||null;
@@ -6693,8 +6784,13 @@ async function syncLive(){
    draftUpdatedAt=d.updated_at||draftUpdatedAt;
   }
   if(user){
-   const {data:profile}=await db.functions.invoke("player-profile",{body:{draft_id:DRAFT_ID}});
-   currentGolferIndex=profile?.linked?Number(profile.golfer_index):null;currentUsername=profile?.linked?String(profile.username||""):"";mustChangePassword=!!profile?.must_change_password;
+   const {data:profile,error:profileError}=await db.functions.invoke("player-profile",{body:{draft_id:draftId}});
+   if(user!==sessionUser||TOURNAMENT_ID!==scopeId||DRAFT_ID!==draftId)return;
+   if(!profileError&&!profile?.error){
+     currentGolferIndex=profile?.linked?Number(profile.golfer_index):null;
+     currentUsername=profile?.linked?String(profile.username||""):"";
+     mustChangePassword=!!profile?.must_change_password;
+   }
    if(isCommissioner){const {data:listData}=await db.functions.invoke("player-admin",{body:{action:"list",draft_id:DRAFT_ID}});playerAccounts=listData?.accounts||[];}else playerAccounts=[];
   }else {playerAccounts=[];currentGolferIndex=null;currentUsername="";mustChangePassword=false;}
   if(Array.isArray(d?.state?.teams)){
@@ -6711,7 +6807,12 @@ async function syncLive(){
   await Promise.all(refreshTasks);
   setSyncStatus("saved","Synced");
   const adminOpen=isCommissioner&&document.querySelector('.tab.active')?.dataset.view==='admin';
-  if(!adminOpen)renderAll();
+  if(!adminOpen){
+   const sessionUser=user;
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    if(user===sessionUser&&!document.hidden&&!(isCommissioner&&document.querySelector(".tab.active")?.dataset.view==="admin"))renderAll();
+   }));
+  }
  }catch(e){console.error("Live data sync failed:",e);setSyncStatus("error","Sync issue")}
  finally{
   syncBusy=false;
@@ -6784,44 +6885,56 @@ function forceSignedInHome(){
 let directoryPasswordPending=false;
 async function loadOwnHandicapProfile(){
  const sessionUser=user;
- ownHandicapProfile=null;
  if(!sessionUser)return;
- const {data,error}=await db.from("elleng_golfer_directory").select("id,name,band,handicap").eq("player_user_id",sessionUser.id).maybeSingle();
+ const rpcResult=await Promise.resolve().then(()=>db.rpc("elleng_my_golfer_profile")).catch(error=>({error}));
+ if(user!==sessionUser)return;
+ const {data,error}=rpcResult.error
+   ?await db.from("elleng_golfer_directory").select("id,name,band,handicap,photo_url").eq("player_user_id",sessionUser.id).maybeSingle()
+   :rpcResult;
  if(error){console.warn("Golfer profile unavailable",error);return;}
- if(user===sessionUser&&data)ownHandicapProfile={...data,userId:sessionUser.id};
-}
-async function showIndependentGolferProfile(){
- const profile=ownHandicapProfile;
- if(!profile||profile.userId!==user?.id)return false;
- $("loginCard").classList.add("hidden");
- $("app").classList.add("hidden");
- $("passwordChangeCard").classList.add("hidden");
- $("appHub")?.classList.add("hidden");
- $("appStartup").classList.add("hidden");
- setMobileNavVisible(false);setGlobalMenuVisible(false);
- directoryPasswordPending=user.app_metadata?.directory_password_pending===true;
- if(directoryPasswordPending){
-   $("passwordChangeCard").classList.remove("hidden");
-   $("changeAccountPasswordMsg").textContent="Choose your new password to continue.";
-   return true;
+ if(user===sessionUser){
+   const photoUrl=data?.photo_url||(data?.storage_photo_path
+     ?db.storage.from("player-photos").getPublicUrl(data.storage_photo_path).data.publicUrl:"");
+   ownHandicapProfile=data?{...data,photo_url:photoUrl,userId:sessionUser.id}:null;
  }
- $("independentProfileName").textContent=profile.name;
- $("independentProfileHandicap").textContent=profile.handicap?"Handicap: "+profile.handicap:"Handicap not set";
- $("independentProfileCard").classList.remove("hidden");
- return true;
 }
-$("independentProfileSignOut").addEventListener("click",async()=>{
- const {error}=await db.auth.signOut();
- if(error){$("independentProfileStatus").textContent="Unable to sign out. Try again.";return;}
- user=null;$("independentProfileCard").classList.add("hidden");await enterViewer();
-});
+let tournamentAnnouncements=[];
+let upcomingEventAnnouncement=null;
 async function currentTournamentScope(){
+ const sessionUser=user;
+ if(!sessionUser)return null;
+ const announcementResult=await Promise.resolve().then(()=>db.rpc("elleng_tournament_announcements")).catch(error=>({error}));
+ if(user!==sessionUser)return null;
+ if(!announcementResult.error&&Array.isArray(announcementResult.data)){
+   tournamentAnnouncements=announcementResult.data;
+   const [primary]=tournamentAnnouncements;
+   upcomingEventAnnouncement=primary?{date:primary.event_date,title:primary.title}:null;
+   return tournamentAnnouncements.find(event=>/^event-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(event.scoring_id))?.scoring_id||null;
+ }
  const {data,error}=await db.rpc("elleng_current_tournament");
- if(error)throw error;
- const scope=data?.scoring_id;
+ if(user!==sessionUser)return null;
+ let event=data;
+ if(!event?.scoring_id){
+   // Existing authenticated read policies permit discovery without granting roster or scoring rights.
+   const {data:legacy,error:legacyError}=await db.from("elleng_drafts").select("owner_id").eq("id",LEGACY_DRAFT_ID).single();
+   if(legacyError)throw legacyError;
+   const {data:rows,error:rowsError}=await db.from("elleng_tournaments").select("id,draft_id,status").in("status",["setup","live"]).like("id","event-%");
+   if(rowsError)throw rowsError;
+   const ids=(rows||[]).filter(row=>row.id===row.draft_id&&/^event-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(row.id)).map(row=>row.id);
+   if(ids.length){
+     const {data:drafts,error:draftsError}=await db.from("elleng_drafts").select("id,tournament_date,tournament_name").eq("owner_id",legacy.owner_id).in("id",ids).order("tournament_date",{ascending:true,nullsFirst:false});
+     if(draftsError)throw draftsError;
+     const eligible=(drafts||[]).filter(d=>rows.some(row=>row.id===d.id&&row.status==="live")||d.tournament_date>=new Date().toISOString().slice(0,10));
+     const selected=eligible.find(d=>rows.some(row=>row.id===d.id&&row.status==="live"))||eligible[0];
+     if(selected)event={scoring_id:selected.id,event_date:selected.tournament_date,title:selected.tournament_name};
+   }
+   if(!event?.scoring_id&&error)throw error;
+ }
+ if(user!==sessionUser)return null;
+ upcomingEventAnnouncement=event?.scoring_id?{date:event.event_date,title:event.title}:null;
+ const scope=event?.scoring_id;
  if(scope==null)return null;
- if(typeof scope!=="string"||!/^event-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(scope))
-   throw new Error("Invalid current tournament ID.");
+ if(typeof scope!=="string"||!/^event-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(scope))throw new Error("Invalid current tournament ID.");
  return scope;
 }
 async function selectCurrentTournament(scope){
@@ -6833,16 +6946,35 @@ async function selectCurrentTournament(scope){
 }
 async function enterApp(){
 const signedInUser=user;
+ let startupStage='Account initialization';
 document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobileNavVisible(false);
  
  $("loginMsg").textContent="Signed in — loading tournament…";
  try{
-  $("independentProfileCard").classList.add("hidden");
   TOURNAMENT_ID=LEGACY_TOURNAMENT_ID;
   DRAFT_ID=LEGACY_DRAFT_ID;
   archivedLegacyHistoryRef=null;
-  const scopeRequest=requestedHistoryId?null:currentTournamentScope().then(scope=>({scope}),error=>({error}));
-  await Promise.all([loadBase(),loadOwnHandicapProfile()]);
+  upcomingEventAnnouncement=null;
+  tournamentAnnouncements=[];
+  ownHandicapProfile=null;
+  directoryPasswordPending=signedInUser.app_metadata?.directory_password_pending===true;
+  if(directoryPasswordPending){
+    $("appHub").classList.add("hidden");
+    $("loginCard").classList.add("hidden");
+    $("appStartup").classList.add("hidden");
+    $("passwordChangeCard").classList.remove("hidden");
+    $("changeAccountPasswordMsg").textContent="Choose your new password to continue.";
+    return;
+  }
+  startupStage="Account and tournament";
+  const [scope]=await Promise.all([
+    requestedHistoryId?null:currentTournamentScope().catch(error=>{
+      console.warn("Tournament discovery unavailable",error);
+      return null;
+    }),
+    loadOwnHandicapProfile(),
+    loadBase()
+  ]);
   if(user!==signedInUser)return;
   if(tournamentIsComplete()){
     archivedLegacyHistoryRef={
@@ -6851,30 +6983,23 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
       event_date:draftState?.tournamentDate||null
     };
   }
-  if(currentGolferIndex==null&&!isCommissioner && await showIndependentGolferProfile()){
-    if(directoryPasswordPending)return;
-    $("independentProfileCard").classList.add("hidden");
-  }
   if(!mustChangePassword||isCommissioner){
     if(requestedHistoryId){
       await openReadOnlyHistory(requestedHistoryId);
       return;
     }
-    const {scope,error}=await scopeRequest;
-    if(user!==signedInUser)return;
-    if(error)throw error;
+    startupStage="Upcoming tournament";
     await selectCurrentTournament(scope);
   }
   if(user!==signedInUser)return;
-  await Promise.all([
-    loadPublicRoster(),
+  startupStage="Tournament data";
+    await Promise.all([
     loadScores(),
-    loadTournamentArchives(),
     loadRsvps(),
-    loadGroupAssignments(),
-    loadTrashTalk()
+    loadGroupAssignments()
   ]);
   if(user!==signedInUser)return;
+  trashMessages=[];trashReactions=[];tournamentArchives=[];publicRoster=[];publicRosterUnavailable=true;
   setSyncStatus("saved","Synced");
   $("loginCard").classList.add("hidden");
   if(mustChangePassword&&!isCommissioner){
@@ -6887,18 +7012,38 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
     $("passwordChangeCard").classList.add("hidden");
     $("app").classList.remove("hidden");$("app").style.display="";
     setMobileNavVisible(true);
+    startupStage="Screen rendering";
     renderAll();
     // Keep Home ready underneath, then show the signed-in destination hub.
     forceSignedInHome();
+    startupStage="Live subscription";
     subscribeLive();
     setSyncStatus("saved","Synced");
     if($("hubSignedInAs"))$("hubSignedInAs").textContent=`Signed in as ${visibleLogin()}`;
     openAppHub();
     $("appStartup").classList.add("hidden");
+    const draftId=DRAFT_ID;
+    const isCurrent=()=>user===signedInUser&&DRAFT_ID===draftId;
+    // Let the destination menu paint before starting supplemental reads.
+    setTimeout(()=>{
+      if(!isCurrent())return;
+      void loadPublicRoster().then(()=>{
+        if(!isCurrent())return;
+        renderTeams();renderPlayersDirectory();renderRankingsDirectory();renderPlayerProfileCards();
+      }).catch(e=>console.warn("Roster startup refresh skipped",e));
+      void loadTournamentArchives().then(()=>{
+        if(isCurrent())renderClubhouse();
+      }).catch(e=>console.warn("Archive startup refresh skipped",e));
+      void loadTrashTalk().then(()=>{
+        if(isCurrent())renderTrashTalk();
+      }).catch(e=>console.warn("Trash Talk startup refresh skipped",e));
+    },0);
   }
  }catch(e){
   if(user!==signedInUser)return;
-  console.error("Tournament load failed:",e);
+  console.error("Tournament load failed:",startupStage,e);
+  const startupMessage=$("appStartup")?.querySelector("[role=status]");
+  if(startupMessage)startupMessage.textContent="Could not load: "+startupStage+". Please retry.";
   $("loginMsg").textContent="Signed in, but tournament data could not load: "+(e?.message||String(e));
   throw e;
  }
@@ -7075,11 +7220,17 @@ function showView(name){
  document.querySelectorAll(".view").forEach(v=>v.classList.add("hidden"));
  target.classList.remove("hidden");
  if(name==="history")renderCompletedTournamentHistory();
- if(name==="clubhouse")void renderTrophyRoom(true);
+ if(name==="clubhouse"){
+  const sessionUser=user;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   if(user===sessionUser&&!target.classList.contains("hidden"))void renderTrophyRoom(true);
+  }));
+ }
  if(name==="rivalry"){ $("rivalryDraftStatus").textContent="";void refreshRivalryDraft(); }
  if(name==="rankings")renderRankingsDirectory();
  if(name==="trash")loadTrashTalk().then(renderTrashTalk).catch(e=>console.warn("Trash Talk refresh skipped",e));
- window.scrollTo({top:0,behavior:"smooth"});
+ window.scrollTo({top:0,behavior:"instant"});
+ target.scrollTop=0;
 }
 $("loginBtn").addEventListener("click",async()=>{
  if($("loginBtn").disabled)return;
@@ -7154,7 +7305,7 @@ function initTournamentExtrasScreen(){
  showExtrasDashboard();
 }
 initTournamentExtrasScreen();
-$("extrasTournamentHistory").addEventListener("click",()=>showView("history"));
+
 if($("playerExtrasToggle"))$("playerExtrasToggle").addEventListener("click",()=>{const v=$("extrasView");if(v?._resetExtrasDetail)v._resetExtrasDetail();showView("extras")});
 if($("extrasBackButton"))$("extrasBackButton").addEventListener("click",()=>{const v=$("extrasView");if(v?._resetExtrasDetail)v._resetExtrasDetail()});
 if($("closeTournamentExtras"))$("closeTournamentExtras").addEventListener("click",()=>{const v=$("extrasView");if(v?._resetExtrasDetail)v._resetExtrasDetail();showView("home")});
@@ -7346,7 +7497,7 @@ $("saveAdmin").addEventListener("click",async()=>{
   while(draftState.teams.length<newCount)draftState.teams.push({name:`Team ${draftState.teams.length+1}`,captain:"",captainEmail:"",roster:[]});
   const selectedCourse=COURSE_LIBRARY[draftState.courseId];
   const selectedRoute=selectedCourse?.routes?.[draftState.courseRoute];
-  const pars=selectedRoute?selectedRoute.par.slice():Array.from(document.querySelectorAll("[data-hole-par]")).sort((a,b)=>Number(a.dataset.holePar)-Number(b.dataset.holePar)).map(x=>Number(x.value));
+  const pars=courseSelection&&selectedRoute?selectedRoute.par.slice():Array.from(document.querySelectorAll("[data-hole-par]")).sort((a,b)=>Number(a.dataset.holePar)-Number(b.dataset.holePar)).map(x=>Number(x.value));
   const patch={status:$("statusSelect").value,team_count:newCount,hole_pars:pars,gator_hole:$("gatorHole").value?Number($("gatorHole").value):null,gator_revealed:$("gatorReveal").value==="true",updated_at:new Date().toISOString()};
   const {data,error}=await db.from("elleng_tournaments").update(patch).eq("id",TOURNAMENT_ID).select().single();if(error)throw error;
   tournament=data;
@@ -7713,7 +7864,6 @@ async function refreshGolferDirectory(force=false){
  golferDirectoryRefreshInFlight=true;
  try {
  const el=$("directoryGolferList");if(!el||!isCommissioner)return;
- if(String(tournament?.status||"").toLowerCase()==="setup" && !(draftState?.picks||[]).length){el.textContent="";return;}
  const {data,error}=await db.from("elleng_golfer_directory").select("id,name,band,handicap,photo_url,player_user_id,created_at").order("created_at",{ascending:false}).limit(100);
  if(error){el.textContent="Golfer directory unavailable until the new database migration is deployed.";return;}
  directoryEditorRows=data||[];
@@ -7774,9 +7924,9 @@ $("addGolferBtn").addEventListener("click",async()=>{
  const historicalTournament=currentStatus!=="setup" || (draftState.picks||[]).length>0;
  // Historical tournaments are immutable. Register new golfers in the directory,
  // never in the completed draft JSON or its legacy player-account index.
- if(historicalTournament){
+ if(historicalTournament||TOURNAMENT_ID.startsWith("event-")){
    const msg=$("addGolferMsg");
-   if(participating){msg.textContent="This tournament is not in setup or its draft has begun. Register as Not playing; enroll in a future tournament separately.";return;}
+   if(participating){msg.textContent="Register the permanent golfer account as Not playing, then select the tournament and mark the golfer as playing.";return;}
    if(photoFile){msg.textContent="For directory registration, use the photo URL field for now. File upload will be available after directory photo storage is connected.";return;}
    const newHcp=($("newGolferHcp")?.value||"").trim();
    const newBand=bandFromHandicapValue(newHcp)||$("newGolferBand").value||"";
@@ -8407,7 +8557,7 @@ if($("resetAllRsvps"))$("resetAllRsvps").addEventListener("click",resetAllRsvps)
   body:not(.login-mode) #myHandicapCard #saveSelfHandicap{
     width:100%!important;height:29px!important;min-height:29px!important;padding:3px 8px!important;font-size:9px!important;border-radius:9px!important;
   }
-  body:not(.login-mode) #myHandicapCard #selfHandicapMsg{display:none!important}
+  body:not(.login-mode) #myHandicapCard #selfHandicapMsg:empty{display:none!important}
   /* Make a little room for the restored handicap strip without changing scoring behavior. */
   body:not(.login-mode) #myScoreEntryCard{
     flex-basis:204px!important;height:204px!important;min-height:204px!important;max-height:204px!important;
