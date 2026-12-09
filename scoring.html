@@ -7740,16 +7740,17 @@ async function refreshRivalryDraft(){
    if(!board){root.textContent="No rivalry draft is available.";return;}
    const team=rivalryTeams[board.nextTeam];
    root.innerHTML=`<h3>${esc(board.title)}</h3><p>${rivalryTeams.map((name,i)=>`${name} · ${board.counts[i]} playing`).join(" / ")}</p>
-     <p><strong>${board.status!=="setup"?"Draft closed":board.candidates.length?`${team} picks next`:"No unassigned golfers are enrolled"}</strong></p>`;
+     <p><strong>${board.status!=="setup"?"Draft closed":board.candidates.length?(board.isCommissioner?"Select a team":`${team} picks next`):"No unassigned golfers are enrolled"}</strong></p>`;
    if(!board.candidates.length||board.status!=="setup")return;
    const label=document.createElement("label"),select=document.createElement("select");
    label.textContent="Available golfer";
+   label.style.cssText="display:grid;gap:8px;margin:12px 0;";select.style.cssText="width:100%;min-width:0;";
    for(const golfer of board.candidates)select.add(new Option(golfer.name+(golfer.band?" · Band "+golfer.band:" · Unranked"),golfer.id));
    select.disabled=!board.canPick;
    label.append(select);root.append(label);
    const assignment=document.createElement("select");
    if(board.isCommissioner){
-     const teamLabel=document.createElement("label");teamLabel.textContent="Assign golfer to team";
+     const teamLabel=document.createElement("label");teamLabel.textContent="Assign golfer to team";teamLabel.style.cssText="display:grid;gap:8px;margin:12px 0;";assignment.style.cssText="width:100%;min-width:0;";
      rivalryTeams.forEach((name,i)=>assignment.add(new Option(name,String(i))));
      assignment.value=String(board.nextTeam);teamLabel.append(assignment);root.append(teamLabel);
    }
@@ -7757,6 +7758,7 @@ async function refreshRivalryDraft(){
    button.type="button";button.className="primary";
    button.textContent=board.isCommissioner?"Assign golfer":"Submit pick";
    button.disabled=!board.canPick;
+   button.style.cssText="width:100%;margin-top:8px;";
    root.append(button);
    button.addEventListener("click",async()=>{
      button.disabled=true;
