@@ -6572,9 +6572,9 @@ function renderDraftHistory(){
 
 function renderTopAccountAvatar(){
  const el=$("topAccountAvatar");if(!el)return;
- let g=null;
- if(Number.isInteger(currentGolferIndex))g=draftState?.golfers?.[currentGolferIndex]||null;
- if(!g&&user&&ownHandicapProfile?.userId===user.id)g=ownHandicapProfile;
+ const profile=user&&ownHandicapProfile?.userId===user.id?ownHandicapProfile:null;
+ const rosterGolfer=Number.isInteger(currentGolferIndex)?draftState?.golfers?.[currentGolferIndex]:null;
+ let g=profile?{...rosterGolfer,...profile,photo_url:profile.photo_url||rosterGolfer?.photo_url}:rosterGolfer;
  if(!g&&isCommissioner){
    const golfers=Array.isArray(draftState?.golfers)?draftState.golfers:[];
    g=golfers.find(x=>String(x?.name||"").trim().toLowerCase()==="blaine guy")||null;
