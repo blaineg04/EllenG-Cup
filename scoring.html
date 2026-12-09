@@ -4279,7 +4279,7 @@ function renderPointsEntry(){
 function renderPointsExtras(){
  if(String(tournament?.status||"").toLowerCase()!=="live")return;
  const x=shambleSummary(),set=(id,value)=>{const el=$(id);if(el)el.textContent=value;};
- set("homeHolesComplete",x.completeHoles+" / 18");set("broadcastHoles",x.completeHoles+" / 18");set("homeSpecialText",`Gator Hole: ${tournament?.gator_revealed?"Hole "+tournament.gator_hole+".":"Secret until the Commissioner reveals it."} ${usesIndividualGator()?"Once every golfer on both teams finishes the Gator Hole, the lowest score earns a bonus equal to its regular Cup points. Golfers tied for the lowest score split one bonus, with each share counting toward that golfer’s team.":"The winning team earns 10 bonus points; tied teams split the bonus equally."}`);
+ set("homeHolesComplete",x.completeHoles+" / 18");set("broadcastHoles",x.completeHoles+" / 18");
  set("broadcastSpecial","18-hole shamble • Every golfer counts");
  const ranked=x.players.filter(p=>p.holes).sort((a,b)=>b.points-a.points||a.index-b.index);
  if($("tournamentMvpCard"))$("tournamentMvpCard").innerHTML=ranked.length?`<strong>${esc(draftState.golfers[ranked[0].index].name)}</strong><div>${ranked[0].points} individual points • ${ranked[0].holes}/18 holes</div>`:'<div class="note">Individual points will appear once scores are saved.</div>';
@@ -6519,7 +6519,10 @@ function renderHome(){
  if($("homeFormat"))$("homeFormat").textContent=formatConfirmed?(isShamblePoints()?"Two-Team Shamble":isSplitPair()?"Split-Pair Scramble":`${draftTeamSize()}-Man EllenG`):"—";
  if($("homeFormatSub"))$("homeFormatSub").textContent=formatConfirmed?(isShamblePoints()?"18 holes • individual points • every golfer counts":isSplitPair()?"Two 2-man pairs • both scores count":"Front 9 Scramble • Back 9 Shamble"):"";
  const gator=tournament?.gator_revealed&&Number(tournament?.gator_hole)?`Gator Hole: Hole ${Number(tournament.gator_hole)}. `:"Gator Hole is still secret. ";
- if($("homeSpecialText"))$("homeSpecialText").textContent=gator+"The winning team earns 10 bonus points; tied teams split the bonus equally.";
+ const gatorRule=usesIndividualGator()
+   ?"Once every golfer on both teams finishes the Gator Hole, the lowest score earns a bonus equal to its regular Cup points. Golfers tied for the lowest score split one bonus, with each share counting toward that golfer’s team."
+   :"The winning team earns 10 bonus points; tied teams split the bonus equally.";
+ if($("homeSpecialText"))$("homeSpecialText").textContent=gator+gatorRule;
 }
 
 
