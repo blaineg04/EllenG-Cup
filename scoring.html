@@ -4765,8 +4765,10 @@ function trashTime(ts){
 }
 
 async function loadTournamentArchives(){
- if(!user){tournamentArchives=[];return}
- const {data,error}=await db.from("elleng_tournament_archives").select("id,name,tournament_date,archived_at,tournament,draft_state,scores").eq("draft_id",DRAFT_ID).order("archived_at",{ascending:false}).limit(30);
+ const sessionUser=user,draftId=DRAFT_ID;
+ if(!sessionUser){tournamentArchives=[];return}
+ const {data,error}=await db.from("elleng_tournament_archives").select("id,name,tournament_date,archived_at,tournament,draft_state,scores").eq("draft_id",draftId).order("archived_at",{ascending:false}).limit(30);
+ if(user!==sessionUser||DRAFT_ID!==draftId)return;
  if(error){console.warn("Archive load failed",error);tournamentArchives=[];return}
  tournamentArchives=data||[];
 }
@@ -5469,14 +5471,16 @@ async function saveScore(teamIndex,val){
  }catch(e){globalThis.EllenGHealth?.report("score_save_failed");el.textContent=e?.message||"Unable to save score.";endScoreSave(false)}
 }
 async function loadPublicRoster(){
- if(!user){publicRoster=[];publicRosterUnavailable=false;return}
+ const sessionUser=user,draftId=DRAFT_ID;
+ if(!sessionUser){publicRoster=[];publicRosterUnavailable=false;return}
  try{
-  const {data,error}=await db.functions.invoke("player-public-roster",{body:{draft_id:DRAFT_ID}});
+  const {data,error}=await db.functions.invoke("player-public-roster",{body:{draft_id:draftId}});
+  if(user!==sessionUser||DRAFT_ID!==draftId)return;
   if(error||data?.error)throw error||new Error(data.error);
   if(!Array.isArray(data?.players))throw new Error("Invalid public roster response");
   publicRoster=data.players.filter(p=>typeof p.displayName==="string"&&p.displayName.trim());
   publicRosterUnavailable=data.directoryUnavailable===true;
- }catch(e){publicRoster=[];publicRosterUnavailable=true;console.warn("Public roster unavailable",e)}
+ }catch(e){if(user===sessionUser&&DRAFT_ID===draftId){publicRoster=[];publicRosterUnavailable=true;console.warn("Public roster unavailable",e)}}
 }
 async function loadBase(){
  const tournamentSource="elleng_tournaments";
@@ -6987,14 +6991,12 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
   if(user!==signedInUser)return;
   startupStage="Tournament data";
     await Promise.all([
-    loadPublicRoster(),
     loadScores(),
-    loadTournamentArchives(),
     loadRsvps(),
     loadGroupAssignments()
   ]);
   if(user!==signedInUser)return;
-  trashMessages=[];trashReactions=[];
+  trashMessages=[];trashReactions=[];tournamentArchives=[];publicRoster=[];publicRosterUnavailable=true;
   setSyncStatus("saved","Synced");
   $("loginCard").classList.add("hidden");
   if(mustChangePassword&&!isCommissioner){
@@ -7017,7 +7019,22 @@ document.body.classList.remove("login-mode");setGlobalMenuVisible(false);setMobi
     if($("hubSignedInAs"))$("hubSignedInAs").textContent=`Signed in as ${visibleLogin()}`;
     openAppHub();
     $("appStartup").classList.add("hidden");
-    void loadTrashTalk().then(()=>{if(user===signedInUser)renderTrashTalk()}).catch(e=>console.warn("Trash Talk startup refresh skipped",e));
+    const draftId=DRAFT_ID;
+    const isCurrent=()=>user===signedInUser&&DRAFT_ID===draftId;
+    // Let the destination menu paint before starting supplemental reads.
+    setTimeout(()=>{
+      if(!isCurrent())return;
+      void loadPublicRoster().then(()=>{
+        if(!isCurrent())return;
+        renderTeams();renderPlayersDirectory();renderRankingsDirectory();renderPlayerProfileCards();
+      }).catch(e=>console.warn("Roster startup refresh skipped",e));
+      void loadTournamentArchives().then(()=>{
+        if(isCurrent())renderClubhouse();
+      }).catch(e=>console.warn("Archive startup refresh skipped",e));
+      void loadTrashTalk().then(()=>{
+        if(isCurrent())renderTrashTalk();
+      }).catch(e=>console.warn("Trash Talk startup refresh skipped",e));
+    },0);
   }
  }catch(e){
   if(user!==signedInUser)return;
