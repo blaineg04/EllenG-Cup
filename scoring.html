@@ -7747,18 +7747,24 @@ async function refreshRivalryDraft(){
    for(const golfer of board.candidates)select.add(new Option(golfer.name+(golfer.band?" · Band "+golfer.band:" · Unranked"),golfer.id));
    select.disabled=!board.canPick;
    label.append(select);root.append(label);
+   const assignment=document.createElement("select");
+   if(board.isCommissioner){
+     const teamLabel=document.createElement("label");teamLabel.textContent="Assign golfer to team";
+     rivalryTeams.forEach((name,i)=>assignment.add(new Option(name,String(i))));
+     assignment.value=String(board.nextTeam);teamLabel.append(assignment);root.append(teamLabel);
+   }
    const button=document.createElement("button");
    button.type="button";button.className="primary";
-   button.textContent=board.isCommissioner?"Pick for "+team:"Submit pick";
+   button.textContent=board.isCommissioner?"Assign golfer":"Submit pick";
    button.disabled=!board.canPick;
    root.append(button);
    button.addEventListener("click",async()=>{
      button.disabled=true;
      status.textContent="Saving pick…";
      try{
-       const {error}=await db.rpc("elleng_rivalry_pick",{p_event_id:board.eventId,p_golfer_id:select.value,p_team:board.nextTeam});
+       const {error}=await db.rpc("elleng_rivalry_pick",{p_event_id:board.eventId,p_golfer_id:select.value,p_team:board.isCommissioner?Number(assignment.value):board.nextTeam});
        if(error)throw error;
-       status.textContent=`Pick saved for ${team}.`;
+       status.textContent=`Assignment saved for ${board.isCommissioner?rivalryTeams[Number(assignment.value)]:team}.`;
      }catch(e){status.textContent=e?.message||"Unable to save pick.";}
      await refreshRivalryDraft();
    });
