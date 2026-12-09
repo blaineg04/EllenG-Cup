@@ -5144,14 +5144,14 @@ function directoryBandLabel(player){
  const band=player&&Object.hasOwn(player,"rankBand")?player.rankBand:player?.legacyRankBand;
  return ["A","B","C","D"].includes(band)?band:"—";
 }
-function publicPlayerBandLabel(g,index){
+function publicPlayerBandLabel(g,index,fallbackBand=playerBandLabel(g)){
  const name=String(g?.name||"").trim().toLowerCase();
- if(!name)return playerBandLabel(g);
+ if(!name)return fallbackBand;
  const matches=publicRoster.filter(player=>Object.hasOwn(player,"rankBand")&&player.displayName.trim().toLowerCase()===name);
  // Legacy roster indices identify the account when more than one golfer has the same name.
  const indexed=DRAFT_ID===LEGACY_DRAFT_ID?matches.find(player=>player.golferIndex===index):null;
  const profile=indexed||(matches.length===1?matches[0]:null);
- return profile?directoryBandLabel(profile):playerBandLabel(g);
+ return profile?directoryBandLabel(profile):fallbackBand;
 }
 function playerHandicapLabel(g){
  const raw=g?.hcp;
@@ -6074,12 +6074,15 @@ function renderSelfHandicap(){
    const ti=idx==null?null:selfGolferTeamIndex(idx);const teamName=ti==null?"Unassigned":(draftState?.teams?.[ti]?.name||`Team ${ti+1}`);
    const selfRanked=!!ownProfile||g?.self_ranked===true;
    const displayHcp=selfRanked&&String(g.hcp??"").trim()!==""?String(g.hcp):"—";
-   const displayBand=selfRanked&&["A","B","C","D"].includes(String(g.band||"").toUpperCase())?String(g.band).toUpperCase():"Unranked";
-   if(identity)identity.innerHTML=`<div class="self-login-profile">${publicPlayerAvatar(g,"self-login-photo")}<div><strong style="font-size:18px">${esc(g.name)}</strong><div class="status">${esc(teamName)}</div><div class="status">Signed in as ${esc(visibleLogin())}</div><div class="status">HCP ${esc(displayHcp)} • ${displayBand==="Unranked"?"Unranked":`Band ${esc(displayBand)}`}</div></div></div>`;
+   const ownBand=ownProfile&&String(ownProfile.handicap??"").trim()!==""
+     ?bandFromHandicapValue(ownProfile.handicap)||"—"
+     :playerBandLabel(g);
+   const rankBand=draftGolfer?publicPlayerBandLabel(draftGolfer,idx,ownBand):ownBand;
+   if(identity)identity.innerHTML=`<div class="self-login-profile">${publicPlayerAvatar(g,"self-login-photo")}<div><strong style="font-size:18px">${esc(g.name)}</strong><div class="status">${esc(teamName)}</div><div class="status">Signed in as ${esc(visibleLogin())}</div><div class="status">HCP ${esc(displayHcp)} • ${rankBand==="—"?"Unranked":`Band ${esc(rankBand)}`}</div></div></div>`;
    const rawHcp=selfRanked&&g.hcp!=null?String(g.hcp).trim():"";
    if(!selfHandicapEditing) hcpInput.value=rawHcp;
    const effectiveHcp=selfHandicapEditing?selfHandicapDraftValue:rawHcp;
-   const savedBand=selfRanked&&["A","B","C","D"].includes(String(g.band||"").toUpperCase())?String(g.band).toUpperCase():"";
+   const savedBand=rankBand==="—"?"":rankBand;
    const autoBand=selfHandicapEditing?bandFromHandicapValue(effectiveHcp):null;
    bandSel.value=autoBand||savedBand;
    bandSel.disabled=!!autoBand;
