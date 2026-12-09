@@ -3293,17 +3293,10 @@ body #clubhouseView > .card{flex-shrink:0!important}
 </section>
 
 <section id="homeView" class="view">
-<div class="card home-hero">
-  <h2 id="homeHeadline">Tournament Day</h2>
-  <div id="homeSubline" class="status">Live standings, teams, players and course information in one place.</div>
-  <div class="row" style="margin-top:13px"><span id="homeStatusBadge" class="badge" style="background:#d5a72c;color:#10202c">PRE-TOURNAMENT</span><span id="homeCourseBadge" class="badge" style="background:rgba(255,255,255,.92);color:#10202c">Course</span><span id="homeDateBadge" class="badge" style="background:rgba(255,255,255,.92);color:#10202c">DATE TBD</span></div>
-
-</div>
-
 <div class="card next-event-card">
   <div class="row between">
-    <div><div class="premium-label">NEXT EVENT</div><h2 id="nextEventName" style="margin:3px 0 0">EllenG Cup</h2><div id="nextEventCourse" class="status">Course TBD</div></div>
-    <span id="nextEventCountdown" class="countdown-badge">DATE TBD</span>
+    <div><div id="nextEventLabel" class="premium-label">NEXT EVENT</div><h2 id="nextEventName" style="margin:3px 0 0">EllenG Cup</h2><div id="nextEventCourse" class="status">Course TBD</div></div>
+    <div class="row"><span id="homeStatusBadge" class="badge">PRE-TOURNAMENT</span><span id="nextEventCountdown" class="countdown-badge">DATE TBD</span></div>
   </div>
   <div id="nextEventDate" class="countdown-date"></div>
   <ul id="additionalTournaments" class="hidden"></ul>
@@ -6300,7 +6293,16 @@ function renderNextEvent(){
    }));
    list.classList.toggle("hidden",additional.length===0);
  }
- if(user&&upcomingEventAnnouncement&&(tournamentIsComplete()||(tournamentAnnouncements.length&&!tournamentAnnouncements[0].scoring_id))){
+ const announcementOnly=user&&upcomingEventAnnouncement&&(tournamentIsComplete()||(tournamentAnnouncements.length&&!tournamentAnnouncements[0].scoring_id));
+ const status=announcementOnly?"setup":String(tournament?.status||"setup").toLowerCase();
+ const statusBadge=$("homeStatusBadge");
+ if(statusBadge){
+   statusBadge.hidden=tournamentIsComplete()&&!announcementOnly;
+   statusBadge.textContent=status==="setup"?"PRE-TOURNAMENT":status.toUpperCase();
+ }
+ const eventLabel=$("nextEventLabel");
+ if(eventLabel)eventLabel.textContent=status==="live"?"CURRENT EVENT":"NEXT EVENT";
+ if(announcementOnly){
  const {date,title}=upcomingEventAnnouncement;
  $("nextEventName").textContent=title||"EllenG Cup";
  $("nextEventCourse").textContent="Course TBD";
@@ -6453,8 +6455,6 @@ function tournamentIsComplete(){
 function renderHome(){
  if(tournamentIsComplete()){
    const blank={
-     homeHeadline:"EllenG Cup Tournament Hub",homeSubline:"The commissioner will open the next tournament here.",
-     homeStatusBadge:"NO ACTIVE TOURNAMENT",homeCourseBadge:"COURSE TBD",homeDateBadge:"DATE TBD",
      homeLeader:"—",homeLeaderPts:"No official points yet",homeHolesComplete:"0 / 18",
      homeTeamCount:"0",homePlayerCount:"0 players",homeFormat:"—",homeFormatSub:"",
      homeSpecialText:"Gator Hole details will appear when the next tournament opens."
@@ -6463,13 +6463,6 @@ function renderHome(){
    return;
  }
  if(!draftState||!tournament)return;
- const status=String(tournament?.status||"setup").toUpperCase();
- if($("homeStatusBadge"))$("homeStatusBadge").textContent=status==="SETUP"?"PRE-TOURNAMENT":status;
- if($("homeCourseBadge"))$("homeCourseBadge").textContent=tournamentCourseLabel()||"—";
- const eventDate=draftState?.tournamentDate||null;
- if($("homeDateBadge"))$("homeDateBadge").textContent=eventDate?formatTournamentDate(eventDate):"DATE TBD";
- if($("homeHeadline"))$("homeHeadline").textContent=status==="LIVE"?"The EllenG Cup Is Live":status==="COMPLETE"?"Final Results":"EllenG Cup Tournament Hub";
- if($("homeSubline"))$("homeSubline").textContent=status==="LIVE"?"Follow the leaderboard, check teams, view players and keep up with every hole.":status==="COMPLETE"?"The tournament is complete. Review the final leaderboard and results.":"Everything players need before and during tournament day.";
  const ranking=totals().sort((a,b)=>(b.rankPoints??b.pts)-(a.rankPoints??a.pts)||b.thru-a.thru||a.team-b.team);
  const lead=ranking[0];
  const hasOfficialLeader=!!(lead&&Number(lead.pts)>0);
